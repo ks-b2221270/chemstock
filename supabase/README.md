@@ -10,8 +10,10 @@
 - `migrations/20260929050000_email_delivery.sql`：指定数量超過メールの配送記録、ワーカーRPC、管理者向け配送状態。初期状態では送信を無効にします。
 - `migrations/20261003000000_release_queries.sql`：換算・予測設定の限定Queryと、研究室権限に従う欠品予測Query。
 - `migrations/20261003010000_release_management.sql`：管理対象の追加・再開、管理者向けマスタ・設定Query、全体管理者の監査付きCommand。
+- `migrations/20261202000000_designated_warning_email.sql`：警告倍率を跨いだときの接近通知とGAS向けの配送RPC。
+- `migrations/20261208010000_widen_email_delivery_ratio.sql`：配送記録の倍率を、通知の倍率と同じ精度・範囲で保持。
 
-実Supabase環境への適用とAuth・Data APIを通した動作確認は未実施です。現在のアプリは上記8つのマイグレーションを前提とします。
+実Supabase環境への適用とAuth・Data APIを通した動作確認は開発環境で行います。
 
 `setup.sql` は旧デモ用のスキーマと仮データです。溶媒庫そのものの行や実験室の在庫を含むため、新しい開発DBや本番DBへ実行しません。既存のDBにマイグレーションを適用する場合は、先にスキーマとデータを調べて移行手順を別途作ります。
 
@@ -72,7 +74,7 @@ Microsoft Graphを使う場合だけ、次も設定します。大学側で送�
 
 Webアプリを「自分として実行」「全員がアクセス可能」で配置します。Webアプリの入口は公開されるため、コードはトークン、実行アカウント、固定宛先を確認してから送ります。配置時に専用アカウントで`MailApp`の権限を承認します。Google側の無料Gmail用Apps Scriptには現在、送信先100件/日の割当があるため、稼働前に現行の割当と通知頻度を確認します。試験メールを受信し、表示名「ChemStock 溶媒庫通知」、実際の`From`、`Reply-To`、迷惑メール判定を確認してください。
 
-同じ`EMAIL_WORKER_TOKEN`をSupabase Vaultにも`chemstock_email_worker_token`として保存します。`pg_cron`と`pg_net`を有効にした開発DBで、毎分Functionを呼ぶジョブの例です。`<project-ref>`は接続先の値に置き換えます。
+同じ`EMAIL_WORKER_TOKEN`をSupabase Vaultにも`chemstock_email_worker_token`として保存します。`pg_cron`と`pg_net`を有効にした開発DBで、毎分Functionを呼ぶジョブの例です。`<project-ref>`は接続先の値に置き換えます。HTTP待機時間は、GASの事前確認・配送の処理時間を考慮して130秒に設定します。
 
 ```sql
 select cron.schedule(
@@ -85,7 +87,8 @@ select cron.schedule(
       'x-worker-token', (select decrypted_secret from vault.decrypted_secrets
                          where name = 'chemstock_email_worker_token')
     ),
-    body := '{}'::jsonb
+    body := '{}'::jsonb,
+    timeout_milliseconds := 130000
   );
   $$
 );
@@ -107,7 +110,7 @@ update private.email_notification_config
 
 ### 指定数量への接近通知とGASのリリース
 
-20261202000000 のマイグレーションは設定中の警告倍率を下から跨いだときに接近通知を記録します。1倍へ直接到達したときは到達通知だけを記録し、警告倍率を下回るまで接近の再通知を抑制します。設定変更時と導入時は現在庫を起点にします。GAS経路では対応版の事前確認後に接近も配送します。旧GASとGraphは到達通知のみ取得します。
+20261202000000 のマイグレーションは設定中の警告倍率を下から跨いだときに接近通知を記録します。1倍へ直接到達したときは到達通知だけを記録し、警告倍率を下回るまで接近の再通知を抑制します。設定変更時と導入時は現在庫を起点にします。GAS経路では対応版の事前確認後に接近も配送します。旧GASとGraphは到達通知のみ取得します。メールには発生時点の倍率を載せます。現在の倍率は管理画面で確認できます。
 
 GASの正本はこのリポジトリの `functions/send-notification-emails/google-apps-script/Code.gs` です。GitHubのPRでは模擬送信と一時DBを検証します。公開は手元で実行します。
 
@@ -125,4 +128,4 @@ npx clasp create-version "ChemStock <Git SHA>"
 npx clasp update-deployment "<deployment-id>" -V "<version-number>"
 ```
 
-展開順はGAS、DBマイグレーション、Edge Functionです。既存ワーカーは1引数RPCを使い続けます。旧GASに戻す場合は同じIDで旧版を指定し、送信結果不明の配送は管理者が通知IDで確認します。本番でメールを有効化する前に開発環境で実受信を確認してください。
+展開順はGAS、DBマイグレーション、Edge Functionです。基礎マイグレーション適用済みの開発環境では、適用履歴を確認して未適用分をファイル名順に適用します。既存ワーカーは1引数RPCを使い続けます。旧GASに戻す場合は同じIDで旧版を指定し、送信結果不明の配送は管理者が通知IDで確認します。本番でメールを有効化する前に開発環境で実受信を確認してください。

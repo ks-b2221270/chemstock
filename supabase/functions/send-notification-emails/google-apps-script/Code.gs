@@ -35,10 +35,11 @@ function doPost(e) {
   var approaching = input.eventType === 'designated_quantity_approaching';
   var exceeded = input.eventType === undefined || input.eventType === 'designated_quantity_exceeded';
   var ratio = String(input.eventRatio);
-  // The database sends exact decimals as strings, including values just below one.
+  var warningRatio = String(input.warningRatio);
+  // With both decimals in [0, 1), compare their digits without floating-point rounding.
   var validRatio = approaching
-    ? /^0\.\d+$/.test(ratio) && Number(input.warningRatio) > 0 &&
-      Number(input.eventRatio) >= Number(input.warningRatio)
+    ? /^0\.\d+$/.test(ratio) && /^0\.\d*[1-9]\d*$/.test(warningRatio) &&
+      ratio.replace(/0+$/, '') >= warningRatio.replace(/0+$/, '')
     : exceeded && isFinite(Number(ratio)) && Number(ratio) >= 1;
   if (input.action !== 'send' ||
       typeof input.senderEmail !== 'string' ||
@@ -56,12 +57,12 @@ function doPost(e) {
   }
 
   var headline = approaching
-    ? '指定数量に接近しました（警告値 ' + input.warningRatio + ' 倍）'
+    ? '指定数量に接近しました（警告値 ' + warningRatio + ' 倍）'
     : '指定数量の合算倍率が1.0以上になりました';
   var subject = '[ChemStock] ' + headline;
   var body = [
     headline + '。',
-    '発生時点の倍率: ' + (approaching && Number(ratio).toFixed(3) === '1.000' ? ratio : Number(ratio).toFixed(3)) + ' 倍',
+    '発生時点の倍率: ' + (approaching ? ratio : Number(ratio).toFixed(3)) + ' 倍',
     '発生日時: ' + Utilities.formatDate(new Date(input.eventAt), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm:ss') + ' JST',
     '通知ID: ' + input.notificationId,
     '最新の状況は管理者画面で確認してください。',

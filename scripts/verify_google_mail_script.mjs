@@ -79,3 +79,14 @@ test("approach preserves the side of the threshold and rejects unknown event typ
   assert.equal(call({ ...alert, eventType: "unexpected" }).accepted, false);
   assert.equal(messages.length, 1);
 });
+
+test("approach displays the exact warning crossing even when three decimals round down", () => {
+  const messages = [];
+  const call = script(valid.senderEmail, (...args) => messages.push(args));
+  const alert = { ...valid, eventType: "designated_quantity_approaching",
+    eventRatio: "0.8004", warningRatio: "0.800400" };
+  assert.equal(call(alert).accepted, true);
+  assert.match(messages[0][2], /発生時点の倍率: 0\.8004 倍/);
+  assert.equal(call({ ...alert, eventRatio: "0.800399999999999999999" }).accepted, false);
+  assert.equal(messages.length, 1);
+});
