@@ -40,6 +40,8 @@ VERIFY_PATHS = {
     'inventory': (
         'app/inventory/*', 'lib/supabase/inventory-logs.ts',
         'supabase/migrations/*_core_schema.sql', 'supabase/migrations/*_inventory_commands.sql',
+        'supabase/migrations/*_designated_warning_email.sql',
+        'supabase/migrations/*_widen_email_delivery_ratio.sql', 'scripts/verify_designated_warning.sql',
     ),
     'usage': (
         'components/usage-collection.tsx', 'lib/usage-collection.ts',

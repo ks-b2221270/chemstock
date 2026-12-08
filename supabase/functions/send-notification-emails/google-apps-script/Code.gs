@@ -30,8 +30,17 @@ function doPost(e) {
     return json_({ accepted: false, errorCode: 'NOT_CONFIGURED' });
   }
   if (input.action === 'check') {
-    return json_({ ready: true, senderEmail: sender, recipientEmail: recipient });
+    return json_({ ready: true, supportsApproaching: true, senderEmail: sender, recipientEmail: recipient });
   }
+  var approaching = input.eventType === 'designated_quantity_approaching';
+  var exceeded = input.eventType === undefined || input.eventType === 'designated_quantity_exceeded';
+  var ratio = String(input.eventRatio);
+  var warningRatio = String(input.warningRatio);
+  // With both decimals in [0, 1), compare their digits without floating-point rounding.
+  var validRatio = approaching
+    ? /^0\.\d+$/.test(ratio) && /^0\.\d*[1-9]\d*$/.test(warningRatio) &&
+      ratio.replace(/0+$/, '') >= warningRatio.replace(/0+$/, '')
+    : exceeded && isFinite(Number(ratio)) && Number(ratio) >= 1;
   if (input.action !== 'send' ||
       typeof input.senderEmail !== 'string' ||
       typeof input.recipientEmail !== 'string' ||
@@ -42,15 +51,18 @@ function doPost(e) {
       input.recipientEmail.toLowerCase() !== recipient ||
       !/^[0-9a-f-]{36}$/i.test(input.deliveryId) ||
       !/^[0-9a-f-]{36}$/i.test(input.notificationId) ||
-      !isFinite(Number(input.eventRatio)) || Number(input.eventRatio) < 1 ||
+      !validRatio ||
       isNaN(Date.parse(input.eventAt))) {
     return json_({ accepted: false, errorCode: 'INVALID_REQUEST' });
   }
 
-  var subject = '[ChemStock] 指定数量の合算倍率が1.0以上になりました';
+  var headline = approaching
+    ? '指定数量に接近しました（警告値 ' + warningRatio + ' 倍）'
+    : '指定数量の合算倍率が1.0以上になりました';
+  var subject = '[ChemStock] ' + headline;
   var body = [
-    '指定数量の合算倍率が1.0以上になりました。',
-    '発生時点の倍率: ' + Number(input.eventRatio).toFixed(3) + ' 倍',
+    headline + '。',
+    '発生時点の倍率: ' + (approaching ? ratio : Number(ratio).toFixed(3)) + ' 倍',
     '発生日時: ' + Utilities.formatDate(new Date(input.eventAt), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm:ss') + ' JST',
     '通知ID: ' + input.notificationId,
     '最新の状況は管理者画面で確認してください。',
