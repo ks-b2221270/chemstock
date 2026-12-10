@@ -13,6 +13,7 @@ Requires initdb, pg_ctl, psql (PG_BIN_DIR で場所を指定できる) and the S
 from __future__ import annotations
 
 import argparse
+import difflib
 import runpy
 import shutil
 import socket
@@ -93,6 +94,8 @@ def main() -> int:
     if args.check:
         current = OUTPUT.read_text(encoding="utf-8") if OUTPUT.exists() else ""
         if current != types:
+            diff = difflib.unified_diff(current.splitlines(), types.splitlines(), "lib/database.types.ts", "generated", lineterm="")
+            print("\n".join(list(diff)[:80]), file=sys.stderr)
             print("lib/database.types.ts is out of date. Run `npm run db:types` and commit the result.", file=sys.stderr)
             return 1
         print("lib/database.types.ts is up to date.")
