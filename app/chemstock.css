@@ -103,3 +103,15 @@ details.cs-card{padding-top:4px;padding-bottom:4px}details.cs-card[open]{padding
 .cs-big-amount-low{color:#b24032}
 .cs-detail-status{display:flex;align-items:center;justify-content:center;gap:6px;margin:4px 0 0;font-size:14px;font-weight:700;color:#263a31}.cs-detail-status.cs-detail-low{color:#b24032}
 .cs-detail-actions{width:100%;margin-top:12px}.cs-detail-actions .cs-button{margin:0}
+/* Home shows stock status first; room name as one line under the heading (#23). */
+.cs-room-line{margin:-6px 0 12px;font-size:13px;color:#56675e}.cs-room-line strong{margin-left:4px;color:#263a31}
+.cs-home-summary{display:grid;grid-template-columns:1fr 1fr 1.3fr auto;align-items:center;padding:10px 8px 10px 0;color:#263a31}
+.cs-home-summary>div{text-align:center;min-width:0;padding:0 4px}.cs-home-summary>div+div{border-left:1px solid #e1eae5}
+.cs-home-summary span{display:block;font-size:12px;color:#56675e}
+.cs-home-summary strong{display:inline-flex;align-items:center;gap:3px;margin-top:2px;font-size:20px;font-variant-numeric:tabular-nums}.cs-home-summary strong small{font-size:12px;font-weight:400;color:#56675e}
+.cs-home-summary-low strong{color:#b24032}
+h2.cs-alert-title{margin:0 0 2px;font-size:14px}
+.cs-alert-row>span:first-child{font-weight:700}.cs-alert-value{display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
+.cs-soon{border-left:4px solid #a6bbb0}.cs-alert-title-soon{color:#263a31}.cs-soon .cs-alert-row{color:#263a31}
+.cs-home-links{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+.cs-home-link{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;background:white;border:1px solid #c8d8d0;border-radius:8px;font-size:15px;font-weight:700;color:#2e6b58}

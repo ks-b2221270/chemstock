@@ -53,6 +53,8 @@ function demoInventoryAudit(data: DataSet, beforeStock: Stock, afterStock: Stock
 
 // 戻るリンクに書く行き先の画面名
 const BACK_LABELS: Record<string, string> = { "/protected": "ホーム", "/inventory": "在庫一覧", "/inventory/list": "在庫一覧", "/inventory/adjust": "登録・使用", "/inventory/history": "入出庫履歴", "/inventory/action/add": "数量入力", "/graph": "残量推移", "/manage": "管理", "/manage/admin": "管理者画面", "/manage/types": "溶媒種類管理" };
+// ホームのお知らせに出す予測の範囲。発注から納品までの期間（1〜2週間程度を想定）に余裕を持たせた日数。
+const HOME_FORECAST_DAYS = 30;
 const isLowStock = (stock: Stock) => stock.low_stock_threshold != null && stock.amount <= stock.low_stock_threshold;
 
 function pathFor(pathname: string) {
@@ -170,7 +172,7 @@ export function ChemstockApp() {
   const card = (children: React.ReactNode, className = "") => <div className={`cs-card ${className}`}>{children}</div>;
   const button = (label: string, onClick: () => void, secondary = false, disabled = false, danger = false) => <button type="button" className={`cs-button ${secondary ? "cs-secondary" : ""} ${danger ? "cs-danger" : ""}`} onClick={onClick} disabled={disabled}>{label}</button>;
   const linkRow = (title: string, path: string, icon: React.ReactNode, sub?: string, badge?: number) => <Link className="cs-link-row" href={href(path)}><span className="cs-row-icon">{icon}</span><span className="cs-row-body"><strong>{title}</strong>{sub && <small>{sub}</small>}</span>{badge ? <span className="cs-badge" aria-label={`未確認${badge}件`}>{badge}</span> : null}<ChevronRight size={18} /></Link>;
-  const roomPicker = () => !data ? null : data.account.role === "global_admin" ? <><label className="cs-field">対象研究室<select value={selectedRoomId} onChange={(event) => { ctx.selectRoom(event.target.value); setDraft(emptyDraft); setGraphSolventId(""); }}><option value="">選択してください</option>{data.rooms.map((r) => <option value={r.id} key={r.id}>{r.name}</option>)}</select></label></> : card(<span>研究室：<strong>{room?.name || "未設定"}</strong></span>, "cs-room-card");
+  const roomPicker = () => !data ? null : data.account.role === "global_admin" ? <><label className="cs-field">対象研究室<select value={selectedRoomId} onChange={(event) => { ctx.selectRoom(event.target.value); setDraft(emptyDraft); setGraphSolventId(""); }}><option value="">選択してください</option>{data.rooms.map((r) => <option value={r.id} key={r.id}>{r.name}</option>)}</select></label></> : <p className="cs-room-line">研究室：<strong>{room?.name || "未設定"}</strong></p>;
 
   if (ctx.loading) return <div className="cs-viewport"><div className="cs-loading">読み込み中…</div></div>;
   if (!data) return <div className="cs-viewport"><div className="cs-content">{header("ChemStock")}{card(<><p>{ctx.error || "データを読み込めませんでした。"}</p>{button("再読み込み", ctx.refresh)}{previewLinkEnabled && <p><Link className="cs-inline-link" href="/preview">画面確認用データで開く</Link></p>}</>)}</div></div>;
@@ -295,15 +297,24 @@ export function ChemstockApp() {
   let content: React.ReactNode;
   if (path === "/protected") {
     const low = scopedStocks.filter((stock) => stock.is_active && stock.low_stock_threshold != null && stock.amount <= stock.low_stock_threshold);
-    const upcoming = scopedStocks.filter((stock) => stock.is_active && forecastFor(stock)?.status === "forecast").sort((a, b) => (forecastFor(a)?.forecastAt || "").localeCompare(forecastFor(b)?.forecastAt || ""));
+    const horizon = Date.now() + HOME_FORECAST_DAYS * 86400000;
+    const activeCount = scopedStocks.filter((stock) => stock.is_active).length;
+    const upcoming = scopedStocks.filter((stock) => { const forecast = forecastFor(stock); return stock.is_active && forecast?.status === "forecast" && !!forecast.forecastAt && new Date(forecast.forecastAt).getTime() <= horizon; }).sort((a, b) => (forecastFor(a)?.forecastAt || "").localeCompare(forecastFor(b)?.forecastAt || ""));
     content = <>{header("ホーム", undefined, preview ? undefined : <form action={signOutAction} onSubmit={() => sessionStorage.removeItem(DRAFT_KEY)}><button aria-label="ログアウト" className="cs-icon-button"><LogOut size={19} /></button></form>)}
+      {room && <p className="cs-room-line">研究室：<strong>{room.name}</strong></p>}
       {canAdmin && (dqOverview ? (() => { const state = dqStateFor(dqOverview.totalRatio, dqWarning); return <div className={`cs-card cs-dq-status cs-dq-status-${state}`}>
         <Link className="cs-dq-status-row" href={href("/manage/admin/designated-quantity")}><DqIcon state={state} size={22} /><span className="cs-row-body"><strong>指定数量：{dqLabel[state]}</strong><small>溶媒庫の合算倍率 {Number(dqOverview.totalRatio).toFixed(2)} 倍</small></span><ChevronRight size={18} aria-hidden="true" /></Link>
         {unreadCount > 0 && <Link className="cs-dq-status-row cs-dq-status-notice" href={href("/manage/admin/notifications")}><Bell size={18} aria-hidden="true" /><span className="cs-row-body"><strong>未確認の通知 {unreadCount}件</strong></span><ChevronRight size={18} aria-hidden="true" /></Link>}
       </div>; })() : <Link className="cs-card cs-dq-status cs-dq-status-row" href={href("/manage/admin/designated-quantity")}><AlertTriangle size={20} aria-hidden="true" /><span className="cs-row-body"><strong>指定数量の状態を取得できませんでした</strong><small>指定数量モニターで確認してください</small></span><ChevronRight size={18} aria-hidden="true" /></Link>)}
-      {room && card(<span>研究室：<strong>{room.name}</strong></span>, "cs-room-card")}
-      {(low.length > 0 || upcoming.length > 0) && card(<><strong className="cs-alert-title"><AlertTriangle size={18} />在庫のお知らせ</strong>{low.map((stock) => <Link className="cs-alert-row" href={href(`/inventory/detail/${stock.id}?from=home`)} key={stock.id}>{namedStock(stock)}：下限以下（残量 {formatAmount(stock.amount)}）<ChevronRight size={15} /></Link>)}{upcoming.slice(0, 3).map((stock) => <Link className="cs-alert-row" href={href(`/inventory/detail/${stock.id}?from=home`)} key={stock.id}>{namedStock(stock)}：{forecastLabel(forecastFor(stock)!.forecastAt!)}<ChevronRight size={15} /></Link>)}{upcoming.length > 3 && <details><summary>ほか{upcoming.length - 3}件</summary>{upcoming.slice(3).map((stock) => <Link className="cs-alert-row" href={href(`/inventory/detail/${stock.id}?from=home`)} key={stock.id}>{namedStock(stock)}：{forecastLabel(forecastFor(stock)!.forecastAt!)}</Link>)}</details>}</>, "cs-alert")}
-      <div className="cs-home-cards"><Link className="cs-big-card" href={href("/inventory/adjust")}><span className="cs-big-icon"><Beaker size={39} /></span><strong>登録・使用</strong><small>溶媒の入庫・使用を記録します</small></Link><Link className="cs-big-card cs-blue" href={href("/inventory")}><span className="cs-big-icon"><Search size={39} /></span><strong>溶媒の在庫閲覧</strong><small>現在の在庫を検索します</small></Link></div>
+      <Link className="cs-card cs-home-summary" href={href("/inventory")} aria-label={`在庫の状況：管理中 ${activeCount}種類、下限以下 ${low.length}件、${HOME_FORECAST_DAYS}日以内に下限の見込み ${upcoming.length}件。在庫一覧を開く`}>
+        <div><span>管理中</span><strong>{activeCount}<small>種類</small></strong></div>
+        <div className={low.length ? "cs-home-summary-low" : ""}><span>下限以下</span><strong>{low.length > 0 && <AlertTriangle size={15} aria-hidden="true" />}{low.length}<small>件</small></strong></div>
+        <div><span>{HOME_FORECAST_DAYS}日以内に下限</span><strong>{upcoming.length}<small>件</small></strong></div>
+        <ChevronRight size={18} aria-hidden="true" />
+      </Link>
+      {low.length > 0 && card(<><h2 className="cs-alert-title"><AlertTriangle size={18} aria-hidden="true" />下限以下</h2>{low.map((stock) => <Link className="cs-alert-row" href={href(`/inventory/detail/${stock.id}?from=home`)} key={stock.id}><span>{namedStock(stock)}</span><span className="cs-alert-value">残量 {formatAmount(stock.amount)} ／ 下限 {formatAmount(stock.low_stock_threshold ?? 0)}<ChevronRight size={15} aria-hidden="true" /></span></Link>)}</>, "cs-alert")}
+      {upcoming.length > 0 && card(<><h2 className="cs-alert-title cs-alert-title-soon"><CalendarClock size={18} aria-hidden="true" />{HOME_FORECAST_DAYS}日以内に下限に届く見込み</h2>{upcoming.map((stock) => <Link className="cs-alert-row" href={href(`/inventory/detail/${stock.id}?from=home`)} key={stock.id}><span>{namedStock(stock)}</span><span className="cs-alert-value">{new Date(forecastFor(stock)!.forecastAt!).toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" })}頃<ChevronRight size={15} aria-hidden="true" /></span></Link>)}</>, "cs-soon")}
+      <div className="cs-home-links"><Link className="cs-home-link" href={href("/inventory/adjust")}><Plus size={20} aria-hidden="true" />登録・使用</Link><Link className="cs-home-link" href={href("/inventory")}><Search size={20} aria-hidden="true" />在庫一覧</Link></div>
     </>;
   } else if (path === "/inventory/adjust") {
     content = <>{header("登録・使用", undefined, <Link className="cs-header-link" href={href("/inventory/history")}>履歴</Link>)}{roomPicker()}
@@ -360,10 +371,10 @@ export function ChemstockApp() {
     const listed = listingStocks.filter((stock) => stock.is_active && (!keyword || namedStock(stock).toLowerCase().includes(keyword) || (casKeyword !== "" && (solventFor(stock)?.cas_number || "").replaceAll("-", "").includes(casKeyword))))
       .sort((a, b) => Number(isLowStock(b)) - Number(isLowStock(a)) || namedStock(a).localeCompare(namedStock(b), "ja"));
     const lowCount = listed.filter(isLowStock).length;
-    content = <>{header("在庫一覧", legacyRoomId ? "/inventory" : undefined)}{permitted ? legacyRoomId ? card(<>研究室：<strong>{displayRoom?.name}</strong></>, "cs-room-card") : roomPicker() : card("この研究室の在庫は表示できません。")}
+    content = <>{header("在庫一覧", legacyRoomId ? "/inventory" : undefined)}{permitted ? legacyRoomId ? <p className="cs-room-line">研究室：<strong>{displayRoom?.name}</strong></p> : roomPicker() : card("この研究室の在庫は表示できません。")}
       {permitted && <><form role="search" onSubmit={(event) => { event.preventDefault(); if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); }}><label className="cs-field">絞り込み（溶媒名・CAS番号）<input type="search" enterKeyHint="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="例: メタノール、67-56-1" /></label></form>
         <div className="cs-filter-status" aria-live="polite">{keyword ? <><span>「{query.trim()}」で絞り込み中：{listed.length}件</span><button type="button" className="cs-small-button" onClick={() => setQuery("")}>解除</button></> : <span>{listed.length}件{lowCount ? `（下限以下 ${lowCount}件）` : ""}</span>}</div>
-        {listed.length ? listed.map((stock) => <Link className="cs-stock-row" key={stock.id} href={href(`/inventory/detail/${stock.id}`)}><span className="cs-row-icon"><Beaker size={20} /></span><span className="cs-row-body"><strong>{namedStock(stock)}</strong><small>CAS: {solventFor(stock)?.cas_number || "—"}　{displayRoom?.name}</small>{isLowStock(stock) && <small className="cs-low-label"><AlertTriangle size={13} aria-hidden="true" />下限以下</small>}</span><strong className="cs-tabular">{formatAmount(stock.amount)}</strong><ChevronRight size={17} /></Link>) : card(keyword ? "条件に合う在庫はありません。" : "表示できる在庫はありません。")}</>}
+        {listed.length ? listed.map((stock) => <Link className="cs-stock-row" key={stock.id} href={href(`/inventory/detail/${stock.id}`)}><span className="cs-row-icon"><Beaker size={20} /></span><span className="cs-row-body"><strong>{namedStock(stock)}</strong><small>CAS: {solventFor(stock)?.cas_number || "—"}</small>{isLowStock(stock) && <small className="cs-low-label"><AlertTriangle size={13} aria-hidden="true" />下限以下</small>}</span><strong className="cs-tabular">{formatAmount(stock.amount)}</strong><ChevronRight size={17} /></Link>) : card(keyword ? "条件に合う在庫はありません。" : "表示できる在庫はありません。")}</>}
     </>;
   } else if (path.startsWith("/inventory/detail/")) {
     const solvent = solventFor(detail);
@@ -539,7 +550,7 @@ function ExtraScreens(props: ExtraProps) {
     const stock = activeStock.find((item) => item.solvent_id === solventId);
     return <>
       {header("残量推移")}
-      {roomName && <p className="cs-muted">対象研究室：{roomName}</p>}
+      {roomName && <p className="cs-room-line">研究室：<strong>{roomName}</strong></p>}
       <div className="cs-two-selects">
         <label className="cs-field">溶媒<select value={solventId} onChange={(event) => setGraphSolventId(event.target.value)}>{activeStock.map((item) => <option key={item.id} value={item.solvent_id}>{solventName(item.solvent_id)}</option>)}</select></label>
         <label className="cs-field">実績期間<select value={period} onChange={(event) => setPeriod(event.target.value)}><option value="7">1週間</option><option value="30">1ヶ月</option><option value="90">3ヶ月</option><option value="365">1年</option></select></label>
