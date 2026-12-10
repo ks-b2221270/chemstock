@@ -47,3 +47,6 @@ next-env.d.ts
 # Python verification artifacts
 __pycache__/
 *.pyc
+
+# Supabase CLI のリンク情報（プロジェクト参照・接続先）
+/supabase/.temp/
