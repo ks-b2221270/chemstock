@@ -144,4 +144,9 @@ dl.cs-metrics{margin:0}.cs-metrics dt{font-size:12px;color:var(--cs-muted)}.cs-m
 .cs-row-amount{min-width:6.5em;text-align:right;font-variant-numeric:tabular-nums}
 .cs-edit-target{display:flex;flex-direction:column;gap:3px}.cs-edit-target strong{font-size:15px;font-variant-numeric:tabular-nums}.cs-edit-kind-hint{margin:8px 0 0;font-size:13px;color:var(--cs-text)}.cs-edit-target .cs-inline-link{align-self:flex-start;min-height:44px;background:none;border:0;padding:0}
 .cs-cancel-change small{display:block;font-size:12px;font-weight:400;color:var(--cs-muted)}
-
+/* #46 数量入力の対象・換算 */
+.cs-target{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px var(--cs-space-card)}
+.cs-target-name{display:flex;flex-direction:column;min-width:0}.cs-target-name strong{font-size:15px}
+.cs-target-amount{text-align:right;flex-shrink:0}.cs-target-amount strong{display:block;font-size:15px;font-variant-numeric:tabular-nums}
+.cs-amount-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cs-field small.cs-unit-note{display:inline;margin:0;font-size:12px;line-height:1.4;color:var(--cs-muted);font-variant-numeric:tabular-nums}.cs-unit-note strong{color:var(--cs-text)}
