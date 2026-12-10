@@ -57,6 +57,11 @@ export const formatAmount = (amount: number) => {
   const rounded = Math.round(amount * 100) / 100;
   return `${rounded < 0 ? "−" : ""}${Math.abs(rounded).toLocaleString("ja-JP", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} L`;
 };
+/**
+ * 指定数量の倍率の表示（#49）。全画面で小数第3位までにし、端数は切り捨てる。
+ * 切り上げると 0.9996 倍が「1.000 倍」と出て、基準に届いていないのに超過と読めるため。
+ */
+export const formatRatio = (ratio: number) => (Math.floor(ratio * 1000 + 1e-6) / 1000).toFixed(3);
 /** 入出庫の量。増減がわかるよう符号を付ける（例: +2.00 L、−1.50 L） */
 export const formatSignedAmount = (value: number) => `${Math.round(value * 100) > 0 ? "+" : ""}${formatAmount(value)}`;
 export const formatDate = (value: string) => new Date(value).toLocaleDateString("ja-JP", { year: "numeric", month: "2-digit", day: "2-digit" });

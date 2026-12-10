@@ -9,7 +9,7 @@ const forecastText = (stock: Stock, forecast?: Forecast) => {
   if (stock.amount <= stock.low_stock_threshold) return "下限以下";
   if (!forecast) return "—";
   if (forecast.status === "forecast" && forecast.forecastAt) return `${new Date(forecast.forecastAt).toLocaleDateString("ja-JP", { year: "numeric", month: "numeric", day: "numeric" })}頃`;
-  if (forecast.status === "no_outbound_history") return "使用なし";
+  if (forecast.status === "no_outbound_history") return "予測なし（使用の記録なし）";
   if (forecast.status === "beyond_horizon") return "1年以上先";
   return "—";
 };
@@ -57,7 +57,7 @@ export function StockTrend({ stock, logs, periodDays, name, roomName, forecast }
     <dl className={`cs-trend-summary ${belowThreshold ? "cs-trend-summary-low" : ""}`}>
       <div><dt>現在量</dt><dd>{belowThreshold && <AlertTriangle size={15} aria-hidden="true" />}{formatAmount(stock.amount)}</dd></div>
       <div><dt>下限</dt><dd>{thresholdText}</dd></div>
-      <div><dt>下限到達</dt><dd>{forecastLabel}</dd></div>
+      <div><dt>下限到達</dt><dd className="cs-trend-forecast">{forecastLabel.replace(/（(.+)）$/, "")}{/（.+）$/.test(forecastLabel) && <small>{forecastLabel.match(/（(.+)）$/)?.[1]}</small>}</dd></div>
     </dl>
     <p className="cs-chart-period">{dateFormat.format(start)} 〜 {dateFormat.format(now)}　期間内の記録 {changes} 件</p>
     <svg className="cs-chart cs-trend-chart" viewBox="0 0 360 240" role="img" aria-label={`${name}の残量推移。縦軸はリットル、0から${axis.maximum} L。${summary}`}>
