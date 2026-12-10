@@ -7,6 +7,7 @@ import { AlertTriangle, ArrowLeft, BarChart3, Beaker, Bell, CalendarClock, Check
 import { signOutAction } from "@/app/actions";
 import { useChemstock } from "@/components/chemstock-provider";
 import { useFieldErrors, type FieldErrors } from "@/components/use-field-errors";
+import { useDialog } from "@/components/use-dialog";
 import { StockTrend } from "@/components/stock-trend";
 import { DataSet, DemoAudit, Forecast, formatAmount, formatDate, movementAmount, previewDesignatedQuantity, previewForecast, previewLinkEnabled, Role, Stock, StockLog, toLitres } from "@/lib/chemstock-ui";
 import "@/app/chemstock.css";
@@ -25,6 +26,9 @@ const dqStateFor = (ratio: number, warning: number): DqState => ratio >= 1 ? "ex
 const dqLabel: Record<DqState, string> = { normal: "基準内", warning: "接近", exceeded: "基準超過" };
 const DqIcon = ({ state, size = 18 }: { state: DqState; size?: number }) => state === "exceeded" ? <OctagonAlert size={size} aria-hidden="true" /> : state === "warning" ? <AlertTriangle size={size} aria-hidden="true" /> : <CircleCheck size={size} aria-hidden="true" />;
 const forecastLabel = (value: string) => `${new Date(value).toLocaleDateString("ja-JP", { year: "numeric", month: "numeric", day: "numeric" })}頃に下限到達の見込み`;
+type ChangeRow = { label: string; before?: string; after: string };
+const ChangeList = ({ rows }: { rows: ChangeRow[] }) => <dl className="cs-change-list">{rows.map((row) => <div key={row.label}><dt>{row.label}</dt><dd>{row.before === undefined ? <strong>{row.after}</strong> : row.before === row.after ? <>{row.after}<small>変更なし</small></> : <><span>{row.before}</span><span className="sr-only">から</span><span className="cs-change-to"><span aria-hidden="true">→</span><strong>{row.after}</strong></span><span className="sr-only">に変更</span></>}</dd></div>)}</dl>;
+const localDateTime = (value: string | Date) => new Date(value).toLocaleString("ja-JP", { year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 function demoLogAudit(data: DataSet, beforeLog: StockLog, afterLog: StockLog, beforeAmount: number, afterAmount: number, action: "cancel" | "correct", operatorName: string, reason: string): DemoAudit {
   return {
@@ -94,8 +98,7 @@ export function ChemstockApp() {
   const [pageSize, setPageSize] = useState(20);
   const [saving, setSaving] = useState(false);
   const sending = useRef(false);
-  const modalRef = useRef<HTMLDivElement>(null);
-  const returnFocus = useRef<HTMLElement | null>(null);
+  const modalRef = useDialog(!!modal, () => setModal(""));
   const previousIdentity = useRef<string | null>(null);
 
   useEffect(() => { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); }, [draft]);
@@ -112,23 +115,6 @@ export function ChemstockApp() {
     if (previousIdentity.current && previousIdentity.current !== identity) setDraft((current) => ({ ...current, operator: "" }));
     previousIdentity.current = identity;
   }, [data]);
-  useEffect(() => {
-    if (!modal) return;
-    returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const dialog = modalRef.current;
-    dialog?.querySelector<HTMLElement>("input, button")?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") { setModal(""); return; }
-      if (event.key !== "Tab" || !dialog) return;
-      const items = Array.from(dialog.querySelectorAll<HTMLElement>("input:not(:disabled), button:not(:disabled)"));
-      if (!items.length) return;
-      const first = items[0]; const last = items[items.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("keydown", onKey); returnFocus.current?.focus(); };
-  }, [modal]);
 
   const executeLive = async (operation: "movement" | "cancel" | "correct" | "threshold" | "deactivate", targetId: string, payload: Record<string, unknown>, onSuccess: () => void, failureMessage: string, onError: (text: string) => void = setMessage) => {
     if (sending.current) return;
@@ -407,6 +393,8 @@ function EditLogForm({ log, stock, name, saving, onSave }: { log: StockLog; stoc
   const [reason, setReason] = useState("");
   const [actualOperator, setActualOperator] = useState("");
   const [occurredAt, setOccurredAt] = useState(() => new Date(new Date(log.occurred_at).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16));
+  const [confirming, setConfirming] = useState(false);
+  const dialogRef = useDialog(confirming, () => setConfirming(false));
   const form = useFieldErrors();
   const date = new Date(occurredAt);
   const amountValid = /^\d+(\.\d{1,2})?$/.test(amount) && Number(amount) > 0;
@@ -419,7 +407,13 @@ function EditLogForm({ log, stock, name, saving, onSave }: { log: StockLog; stoc
     actualOperator: !actualOperator.trim() ? "今回の実操作者名を入力してください。" : undefined,
     reason: !reason.trim() ? "変更理由を入力してください。" : undefined,
   });
-  return <><div className="cs-card">対象：<strong>{formatDate(log.occurred_at)}　{name}　{formatAmount(log.change_amount)}</strong></div><label className="cs-field">変量（L） <em>必須</em><input {...check.field("amount")} type="number" min="0.01" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} /></label>{check.error("amount")}<label className="cs-field">入出庫日時 <em>必須</em><input {...check.field("occurredAt")} type="datetime-local" value={occurredAt} onChange={(event) => setOccurredAt(event.target.value)} /></label>{check.error("occurredAt")}<label className="cs-field">記録の実操作者 <em>必須</em><span className="cs-field-hint">履歴に「実操作者」として表示される氏名</span><input {...check.field("operator")} value={operator} onChange={(event) => setOperator(event.target.value)} /></label>{check.error("operator")}<label className="cs-field">今回の実操作者名（編集する人） <em>必須</em><input {...check.field("actualOperator")} value={actualOperator} onChange={(event) => setActualOperator(event.target.value)} placeholder="氏名を入力" /></label>{check.error("actualOperator")}<label className="cs-field">変更理由 <em>必須</em><input {...check.field("reason")} value={reason} onChange={(event) => setReason(event.target.value)} /></label>{check.error("reason")}<div className="cs-actions"><button className="cs-button" disabled={saving || !stock} onClick={() => { if (!stock || !check.check()) return; if (window.confirm("この内容で記録を変更しますか？")) onSave({ change, operator: operator.trim(), occurredAt: date.toISOString(), changedByName: actualOperator.trim(), reason: reason.trim() }); }}>確認して保存</button></div></>;
+  return <><div className="cs-card">対象：<strong>{formatDate(log.occurred_at)}　{name}　{formatAmount(log.change_amount)}</strong></div><label className="cs-field">変量（L） <em>必須</em><input {...check.field("amount")} type="number" min="0.01" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} /></label>{check.error("amount")}<label className="cs-field">入出庫日時 <em>必須</em><input {...check.field("occurredAt")} type="datetime-local" value={occurredAt} onChange={(event) => setOccurredAt(event.target.value)} /></label>{check.error("occurredAt")}<label className="cs-field">記録の実操作者 <em>必須</em><span className="cs-field-hint">履歴に「実操作者」として表示される氏名</span><input {...check.field("operator")} value={operator} onChange={(event) => setOperator(event.target.value)} /></label>{check.error("operator")}<label className="cs-field">今回の実操作者名（編集する人） <em>必須</em><input {...check.field("actualOperator")} value={actualOperator} onChange={(event) => setActualOperator(event.target.value)} placeholder="氏名を入力" /></label>{check.error("actualOperator")}<label className="cs-field">変更理由 <em>必須</em><input {...check.field("reason")} value={reason} onChange={(event) => setReason(event.target.value)} /></label>{check.error("reason")}<div className="cs-actions"><button className="cs-button" disabled={saving || !stock} onClick={() => { if (!stock || !check.check()) return; setConfirming(true); }}>確認して保存</button></div>
+    {confirming && stock && <div className="cs-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirming(false); }}><div className="cs-modal" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="cs-edit-confirm-title"><h2 id="cs-edit-confirm-title">この内容で記録を変更しますか？</h2><p className="cs-muted">{name} ／ {log.change_amount > 0 ? "入庫" : "使用"}の記録</p><ChangeList rows={[
+      { label: "変量", before: signedAmountText(log.change_amount), after: signedAmountText(change) },
+      { label: "入出庫日時", before: localDateTime(log.occurred_at), after: localDateTime(date) },
+      { label: "記録の実操作者", before: log.operator_name, after: operator.trim() },
+      { label: "現在の残量", before: formatAmount(stock.amount), after: formatAmount(after) },
+    ]} /><ChangeList rows={[{ label: "編集する人", after: actualOperator.trim() }, { label: "変更理由", after: reason.trim() }]} /><div className="cs-pair"><button type="button" className="cs-button cs-secondary" disabled={saving} onClick={() => setConfirming(false)}>修正する</button><button type="button" className="cs-button" disabled={saving} onClick={() => { setConfirming(false); onSave({ change, operator: operator.trim(), occurredAt: date.toISOString(), changedByName: actualOperator.trim(), reason: reason.trim() }); }}>変更を保存</button></div></div></div>}</>;
 }
 
 type ExtraProps = { path: string; data: DataSet; selectedRoomId: string; scopedStocks: Stock[]; scopedLogs: StockLog[]; roomName: string; preview: boolean; period: string; setPeriod: (value: string) => void; graphSolventId: string; setGraphSolventId: (value: string) => void; newSolvent: { name: string; cas_number: string; formula: string; molecular_weight: string }; setNewSolvent: (value: { name: string; cas_number: string; formula: string; molecular_weight: string }) => void; targetId: string; setTargetId: (id: string) => void; setModal: (value: "" | "cancel" | "threshold" | "deactivate") => void; mutateDemo: (change: (data: DataSet) => DataSet) => void; go: (path: string) => void; header: (title: string, back?: string, action?: React.ReactNode) => React.ReactNode; card: (children: React.ReactNode, className?: string) => React.ReactNode; button: (label: string, onClick: () => void, secondary?: boolean, disabled?: boolean) => React.ReactNode; linkRow: (title: string, path: string, icon: React.ReactNode, sub?: string, badge?: number) => React.ReactNode; canAdmin: boolean; unreadCount: number };
@@ -454,6 +448,7 @@ function ExtraScreens(props: ExtraProps) {
   const [settingError, setSettingError] = useState("");
   const [settingSaving, setSettingSaving] = useState(false);
   const [manageAction, setManageAction] = useState<"activate" | "create">("activate");
+  const [manageConfirm, setManageConfirm] = useState<"" | "activate" | "create">("");
   const manageForm = useFieldErrors();
   const noticeForm = useFieldErrors();
   const masterForm = useFieldErrors();
@@ -472,32 +467,16 @@ function ExtraScreens(props: ExtraProps) {
     ? /^(?:0\.\d+)$/.test(settingValue) && Number(settingValue) > 0 && Number(settingValue) < 1
     : /^\d{1,3}$/.test(settingValue) && Number(settingValue) >= 1 && Number(settingValue) <= 365;
   const settingCheck = settingForm.bind({ value: settingValid ? undefined : settingEdit === "warning_ratio" ? "0より大きく1未満の数値を入力してください。" : "1〜365の整数を入力してください。", operator: operatorError(settingOperator), reason: reasonError(settingReason, "変更理由") });
-  const extraModalRef = useRef<HTMLDivElement>(null);
-  const extraReturnFocus = useRef<HTMLElement | null>(null);
   const activeModal = path === "/manage/admin/notifications" && noticeEditId ? "notice"
     : path === "/manage/admin/master" && masterEditId ? "master"
-      : path === "/manage/admin/settings" && settingEdit ? "setting" : "";
-  useEffect(() => {
-    if (!activeModal) return;
-    extraReturnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const dialog = extraModalRef.current;
-    dialog?.querySelector<HTMLElement>("input, button")?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        if (activeModal === "notice") setNoticeEditId("");
-        if (activeModal === "master") setMasterEditId("");
-        if (activeModal === "setting") setSettingEdit("");
-        return;
-      }
-      if (event.key !== "Tab" || !dialog) return;
-      const items = Array.from(dialog.querySelectorAll<HTMLElement>("input:not(:disabled), button:not(:disabled)"));
-      if (!items.length) return;
-      if (event.shiftKey && document.activeElement === items[0]) { event.preventDefault(); items[items.length - 1].focus(); }
-      else if (!event.shiftKey && document.activeElement === items[items.length - 1]) { event.preventDefault(); items[0].focus(); }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("keydown", onKey); extraReturnFocus.current?.focus(); };
-  }, [activeModal]);
+      : path === "/manage/admin/settings" && settingEdit ? "setting"
+        : path === "/manage/types/new" && manageConfirm ? "manage" : "";
+  const extraModalRef = useDialog(!!activeModal, () => {
+    if (activeModal === "notice") setNoticeEditId("");
+    if (activeModal === "master") setMasterEditId("");
+    if (activeModal === "setting") setSettingEdit("");
+    if (activeModal === "manage") setManageConfirm("");
+  });
   const beginNoticeChange = (id: string, status: "acknowledged" | "resolved") => {
     setNoticeEditId(id);
     setNoticeNextStatus(status);
@@ -563,12 +542,15 @@ function ExtraScreens(props: ExtraProps) {
   if (path === "/manage/types/new") {
     const available = data.solvents.filter((s) => !scopedStocks.some((stock) => stock.solvent_id === s.id && stock.is_active));
     const canCreateMaster = data.account.role === "global_admin";
-    const saveManaged = async (action: "activate" | "create") => {
+    const confirmManaged = (action: "activate" | "create") => {
       if (manageSaving) return;
       setManageAction(action); setManageError("");
       if (!manageForm.bind(manageErrors[action]).check()) return;
       if (action === "activate" && !selectedRoomId) { setManageError("研究室を選択してください。"); return; }
-      if (!window.confirm(action === "activate" ? "この溶媒を管理対象に追加・再開しますか？" : `${newSolvent.name}をマスタに登録しますか？`)) return;
+      setManageConfirm(action);
+    };
+    const saveManaged = async (action: "activate" | "create") => {
+      if (manageSaving) return;
       setManageSaving(true); setManageError("");
       try {
         if (preview) {
@@ -578,11 +560,12 @@ function ExtraScreens(props: ExtraProps) {
         else await ctx.runAdminManagementCommand("create_solvent", null, { name: newSolvent.name.trim(), casNumber: newSolvent.cas_number.trim(), formula: newSolvent.formula.trim() || null, molecularWeight: newSolvent.molecular_weight.trim() || null, designatedQuantity: newDesignatedQuantity || null, operatorName: manageOperator.trim(), reason: manageReason.trim() });
         setManageOperator(""); setManageReason(""); setTargetId("");
         if (action === "create") { setNewSolvent({ name: "", cas_number: "", formula: "", molecular_weight: "" }); setNewDesignatedQuantity(""); }
+        setManageConfirm("");
         go("/manage/types");
-      } catch (cause) { setManageError(cause instanceof Error ? cause.message : "保存に失敗しました。"); }
+      } catch (cause) { setManageConfirm(""); setManageError(cause instanceof Error ? cause.message : "保存に失敗しました。"); }
       finally { setManageSaving(false); }
     };
-    return <>{header("溶媒を追加", "/manage/types")}<p className="cs-muted">{roomName}の管理対象に溶媒を追加します。</p><label className="cs-field">溶媒マスタから選択<select {...manageCheck.field("target")} value={targetId} onChange={(event) => setTargetId(event.target.value)}><option value="">選択してください</option>{available.map((s) => <option key={s.id} value={s.id}>{s.name}（{s.cas_number || "CAS未設定"}）</option>)}</select></label>{manageCheck.error("target")}<label className="cs-field">実操作者名 <em>必須</em><input {...manageCheck.field("operator")} value={manageOperator} onChange={(event) => setManageOperator(event.target.value)} maxLength={100} /></label>{manageCheck.error("operator")}<label className="cs-field">理由 <em>必須</em><input {...manageCheck.field("reason")} value={manageReason} onChange={(event) => setManageReason(event.target.value)} maxLength={200} /></label>{manageCheck.error("reason")}{manageError && <p className="cs-message" role="alert">{manageError}</p>}<div className="cs-actions">{button("管理対象に追加・再開", () => { void saveManaged("activate"); }, false, !available.length || manageSaving)}</div>{canCreateMaster && <details className="cs-card"><summary>新しい溶媒をマスタに登録</summary>{(["name", "cas_number", "formula", "molecular_weight"] as const).map((key) => <Fragment key={key}><label className="cs-field">{key === "name" ? "溶媒名" : key === "cas_number" ? "CAS番号" : key === "formula" ? "分子式" : "分子量"}{(key === "name" || key === "cas_number") && <em>必須</em>}<input {...manageCheck.field(key)} value={newSolvent[key]} onChange={(event) => setNewSolvent({ ...newSolvent, [key]: event.target.value })} /></label>{manageCheck.error(key)}</Fragment>)}<label className="cs-field">指定数量（L、任意）<input {...manageCheck.field("dq")} type="number" min="0.01" step="0.01" value={newDesignatedQuantity} onChange={(event) => setNewDesignatedQuantity(event.target.value)} /></label>{manageCheck.error("dq")}<p className="cs-muted">登録には上の実操作者名と理由を使用します。</p>{button("確認して登録", () => { void saveManaged("create"); }, false, manageSaving)}</details>}</>;
+    return <>{header("溶媒を追加", "/manage/types")}<p className="cs-muted">{roomName}の管理対象に溶媒を追加します。</p><label className="cs-field">溶媒マスタから選択<select {...manageCheck.field("target")} value={targetId} onChange={(event) => setTargetId(event.target.value)}><option value="">選択してください</option>{available.map((s) => <option key={s.id} value={s.id}>{s.name}（{s.cas_number || "CAS未設定"}）</option>)}</select></label>{manageCheck.error("target")}<label className="cs-field">実操作者名 <em>必須</em><input {...manageCheck.field("operator")} value={manageOperator} onChange={(event) => setManageOperator(event.target.value)} maxLength={100} /></label>{manageCheck.error("operator")}<label className="cs-field">理由 <em>必須</em><input {...manageCheck.field("reason")} value={manageReason} onChange={(event) => setManageReason(event.target.value)} maxLength={200} /></label>{manageCheck.error("reason")}{manageError && <p className="cs-message" role="alert">{manageError}</p>}<div className="cs-actions">{button("管理対象に追加・再開", () => confirmManaged("activate"), false, !available.length || manageSaving)}</div>{canCreateMaster && <details className="cs-card"><summary>新しい溶媒をマスタに登録</summary>{(["name", "cas_number", "formula", "molecular_weight"] as const).map((key) => <Fragment key={key}><label className="cs-field">{key === "name" ? "溶媒名" : key === "cas_number" ? "CAS番号" : key === "formula" ? "分子式" : "分子量"}{(key === "name" || key === "cas_number") && <em>必須</em>}<input {...manageCheck.field(key)} value={newSolvent[key]} onChange={(event) => setNewSolvent({ ...newSolvent, [key]: event.target.value })} /></label>{manageCheck.error(key)}</Fragment>)}<label className="cs-field">指定数量（L、任意）<input {...manageCheck.field("dq")} type="number" min="0.01" step="0.01" value={newDesignatedQuantity} onChange={(event) => setNewDesignatedQuantity(event.target.value)} /></label>{manageCheck.error("dq")}<p className="cs-muted">登録には上の実操作者名と理由を使用します。</p>{button("確認して登録", () => confirmManaged("create"), false, manageSaving)}</details>}{manageConfirm && (() => { const target = data.solvents.find((s) => s.id === targetId); const resumed = scopedStocks.some((stock) => stock.solvent_id === targetId && !stock.is_active); return <div className="cs-overlay"><div ref={extraModalRef} className="cs-modal" role="dialog" aria-modal="true" aria-labelledby="cs-manage-confirm-title">{manageConfirm === "activate" ? <><h2 id="cs-manage-confirm-title">{resumed ? "管理対象を再開しますか？" : "管理対象に追加しますか？"}</h2><ChangeList rows={[{ label: "研究室", after: roomName || "—" }, { label: "溶媒", after: target ? `${target.name}（${target.cas_number || "CAS未設定"}）` : "—" }, { label: "状態", before: resumed ? "利用停止中" : "管理対象外", after: resumed ? "利用中" : "利用中（残量 0 L）" }]} /></> : <><h2 id="cs-manage-confirm-title">溶媒マスタに登録しますか？</h2><ChangeList rows={[{ label: "溶媒名", after: newSolvent.name.trim() }, { label: "CAS番号", after: newSolvent.cas_number.trim() }, { label: "分子式", after: newSolvent.formula.trim() || "—" }, { label: "分子量", after: newSolvent.molecular_weight.trim() || "—" }, { label: "指定数量", after: newDesignatedQuantity ? formatAmount(Number(newDesignatedQuantity)) : "未設定" }]} /></>}<ChangeList rows={[{ label: "実操作者", after: manageOperator.trim() }, { label: "理由", after: manageReason.trim() }]} />{manageError && <p className="cs-message" role="alert">{manageError}</p>}<div className="cs-pair">{button("修正する", () => setManageConfirm(""), true, manageSaving)}{button(manageConfirm === "activate" ? (resumed ? "再開する" : "追加する") : "登録する", () => { void saveManaged(manageConfirm); }, false, manageSaving)}</div></div></div>; })()}</>;
   }
   if (path.startsWith("/manage/admin") && !canAdmin) return <>{header("管理者画面", "/manage")}{card("この画面を表示する権限がありません。")}</>;
   if (path === "/manage/admin") return <>{header("管理者画面", "/manage")}{linkRow("通知一覧", "/manage/admin/notifications", <Bell size={21} />, undefined, unreadCount)}{linkRow("指定数量モニター", "/manage/admin/designated-quantity", <AlertTriangle size={21} />)}{linkRow("利用履歴分析", "/manage/admin/analysis", <BarChart3 size={21} />)}{linkRow("溶媒マスタ管理", "/manage/admin/master", <FlaskConical size={21} />)}{linkRow("各種設定", "/manage/admin/settings", <SlidersHorizontal size={21} />)}</>;
@@ -612,7 +595,6 @@ function ExtraScreens(props: ExtraProps) {
   if (path === "/manage/admin/master") {
     const saveMaster = async () => {
       if (!masterCheck.check()) return;
-      if (!window.confirm("指定数量を変更しますか？")) return;
       setMasterError(""); setManageSaving(true);
       try {
         if (preview) mutateDemo((current) => ({ ...current, solvents: current.solvents.map((solvent) => solvent.id === masterEditId ? { ...solvent, designated_quantity: Number(masterValue) } : solvent) }));
@@ -621,13 +603,12 @@ function ExtraScreens(props: ExtraProps) {
       } catch (cause) { setMasterError(cause instanceof Error ? cause.message : "保存に失敗しました。"); }
       finally { setManageSaving(false); }
     };
-    return <>{header("溶媒マスタ管理", "/manage/admin")}{data.solvents.map((s) => <div className="cs-card" key={s.id}><div className="cs-record-inline"><strong>{s.name}</strong>{data.account.role === "global_admin" && <button className="cs-small-button" onClick={() => { setMasterEditId(s.id); setMasterValue(String(s.designated_quantity ?? "")); setMasterOperator(""); setMasterReason(""); setMasterError(""); masterForm.reset(); }}>編集</button>}</div><small>CAS: {s.cas_number || "—"}　指定数量: {s.designated_quantity == null ? "未設定" : formatAmount(s.designated_quantity)}</small></div>)}{masterEditId && <div className="cs-overlay"><div ref={extraModalRef} className="cs-modal" role="dialog" aria-modal="true" aria-label="指定数量の編集"><h2>{solventName(masterEditId)}の指定数量</h2><p className="cs-muted">法令値を確認して入力してください。</p><label className="cs-field">指定数量（L）<input {...masterCheck.field("value")} type="number" min="0.01" step="0.01" value={masterValue} onChange={(event) => setMasterValue(event.target.value)} /></label>{masterCheck.error("value")}<label className="cs-field">実操作者名 <em>必須</em><input {...masterCheck.field("operator")} value={masterOperator} onChange={(event) => setMasterOperator(event.target.value)} maxLength={100} /></label>{masterCheck.error("operator")}<label className="cs-field">変更理由 <em>必須</em><input {...masterCheck.field("reason")} value={masterReason} onChange={(event) => setMasterReason(event.target.value)} maxLength={200} /></label>{masterCheck.error("reason")}{masterError && <p className="cs-message" role="alert">{masterError}</p>}<div className="cs-pair">{button("閉じる", () => setMasterEditId(""), true, manageSaving)}{button("確認して保存", () => { void saveMaster(); }, false, manageSaving)}</div></div></div>}</>;
+    return <>{header("溶媒マスタ管理", "/manage/admin")}{data.solvents.map((s) => <div className="cs-card" key={s.id}><div className="cs-record-inline"><strong>{s.name}</strong>{data.account.role === "global_admin" && <button className="cs-small-button" onClick={() => { setMasterEditId(s.id); setMasterValue(String(s.designated_quantity ?? "")); setMasterOperator(""); setMasterReason(""); setMasterError(""); masterForm.reset(); }}>編集</button>}</div><small>CAS: {s.cas_number || "—"}　指定数量: {s.designated_quantity == null ? "未設定" : formatAmount(s.designated_quantity)}</small></div>)}{masterEditId && <div className="cs-overlay"><div ref={extraModalRef} className="cs-modal" role="dialog" aria-modal="true" aria-label="指定数量の編集"><h2>{solventName(masterEditId)}の指定数量</h2><p className="cs-muted">法令値を確認して入力してください。</p>{(() => { const current = data.solvents.find((s) => s.id === masterEditId)?.designated_quantity; return <ChangeList rows={[{ label: "指定数量", before: current == null ? "未設定" : formatAmount(current), after: DQ_PATTERN.test(masterValue) && Number(masterValue) > 0 ? formatAmount(Number(masterValue)) : "—" }]} />; })()}<label className="cs-field">指定数量（L）<input {...masterCheck.field("value")} type="number" min="0.01" step="0.01" value={masterValue} onChange={(event) => setMasterValue(event.target.value)} /></label>{masterCheck.error("value")}<label className="cs-field">実操作者名 <em>必須</em><input {...masterCheck.field("operator")} value={masterOperator} onChange={(event) => setMasterOperator(event.target.value)} maxLength={100} /></label>{masterCheck.error("operator")}<label className="cs-field">変更理由 <em>必須</em><input {...masterCheck.field("reason")} value={masterReason} onChange={(event) => setMasterReason(event.target.value)} maxLength={200} /></label>{masterCheck.error("reason")}{masterError && <p className="cs-message" role="alert">{masterError}</p>}<div className="cs-pair">{button("閉じる", () => setMasterEditId(""), true, manageSaving)}{button("変更を保存", () => { void saveMaster(); }, false, manageSaving)}</div></div></div>}</>;
   }
   if (path === "/manage/admin/settings") {
     const warning = data.adminManagement?.warningRatio ?? data.adminOverview?.warningRatio ?? 0.8;
     const saveSetting = async () => {
       if (!settingCheck.check()) return;
-      if (!window.confirm("設定を変更しますか？")) return;
       setSettingSaving(true); setSettingError("");
       try {
         if (preview) mutateDemo((current) => ({ ...current,
@@ -639,7 +620,7 @@ function ExtraScreens(props: ExtraProps) {
       } catch (cause) { setSettingError(cause instanceof Error ? cause.message : "保存に失敗しました。"); }
       finally { setSettingSaving(false); }
     };
-    return <>{header("各種設定", "/manage/admin")}{card(<><h2>表示・予測設定</h2><div className="cs-record-inline"><span>早期警告倍率</span><strong>{warning} 倍</strong></div><div className="cs-record-inline"><span>予測参照期間</span><strong>{data.settings.forecastWindowDays} 日</strong></div><div className="cs-record-inline"><span>ガロン換算</span><strong>{data.settings.unitGalToL} L</strong></div><div className="cs-record-inline"><span>斗缶換算</span><strong>{data.settings.unitTokanToL} L</strong></div></>)}{data.account.role === "global_admin" && <div className="cs-actions">{button("早期警告倍率を変更", () => { setSettingEdit("warning_ratio"); setSettingValue(String(warning)); setSettingOperator(""); setSettingReason(""); setSettingError(""); settingForm.reset(); })}{button("予測参照期間を変更", () => { setSettingEdit("forecast_window_days"); setSettingValue(String(data.settings.forecastWindowDays)); setSettingOperator(""); setSettingReason(""); setSettingError(""); settingForm.reset(); }, true)}</div>}{linkRow("指定数量モニター", "/manage/admin/designated-quantity", <AlertTriangle size={20} />)}<p className="cs-muted">早期警告倍率はアプリ独自の表示基準です。</p>{settingEdit && <div className="cs-overlay"><div ref={extraModalRef} className="cs-modal" role="dialog" aria-modal="true" aria-label="設定の変更"><h2>{settingEdit === "warning_ratio" ? "早期警告倍率" : "予測参照期間"}を変更</h2><label className="cs-field">新しい値 {settingEdit === "warning_ratio" ? "（0より大きく1未満）" : "（1〜365日）"}<input {...settingCheck.field("value")} type="number" step={settingEdit === "warning_ratio" ? "0.01" : "1"} value={settingValue} onChange={(event) => setSettingValue(event.target.value)} /></label>{settingCheck.error("value")}<label className="cs-field">実操作者名 <em>必須</em><input {...settingCheck.field("operator")} value={settingOperator} onChange={(event) => setSettingOperator(event.target.value)} maxLength={100} /></label>{settingCheck.error("operator")}<label className="cs-field">変更理由 <em>必須</em><input {...settingCheck.field("reason")} value={settingReason} onChange={(event) => setSettingReason(event.target.value)} maxLength={200} /></label>{settingCheck.error("reason")}{settingError && <p className="cs-message" role="alert">{settingError}</p>}<div className="cs-pair">{button("閉じる", () => setSettingEdit(""), true, settingSaving)}{button("保存", () => { void saveSetting(); }, false, settingSaving)}</div></div></div>}</>;
+    return <>{header("各種設定", "/manage/admin")}{card(<><h2>表示・予測設定</h2><div className="cs-record-inline"><span>早期警告倍率</span><strong>{warning} 倍</strong></div><div className="cs-record-inline"><span>予測参照期間</span><strong>{data.settings.forecastWindowDays} 日</strong></div><div className="cs-record-inline"><span>ガロン換算</span><strong>{data.settings.unitGalToL} L</strong></div><div className="cs-record-inline"><span>斗缶換算</span><strong>{data.settings.unitTokanToL} L</strong></div></>)}{data.account.role === "global_admin" && <div className="cs-actions">{button("早期警告倍率を変更", () => { setSettingEdit("warning_ratio"); setSettingValue(String(warning)); setSettingOperator(""); setSettingReason(""); setSettingError(""); settingForm.reset(); })}{button("予測参照期間を変更", () => { setSettingEdit("forecast_window_days"); setSettingValue(String(data.settings.forecastWindowDays)); setSettingOperator(""); setSettingReason(""); setSettingError(""); settingForm.reset(); }, true)}</div>}{linkRow("指定数量モニター", "/manage/admin/designated-quantity", <AlertTriangle size={20} />)}<p className="cs-muted">早期警告倍率はアプリ独自の表示基準です。</p>{settingEdit && <div className="cs-overlay"><div ref={extraModalRef} className="cs-modal" role="dialog" aria-modal="true" aria-label="設定の変更"><h2>{settingEdit === "warning_ratio" ? "早期警告倍率" : "予測参照期間"}を変更</h2>{(() => { const unit = settingEdit === "warning_ratio" ? " 倍" : " 日"; const current = settingEdit === "warning_ratio" ? warning : data.settings.forecastWindowDays; return <ChangeList rows={[{ label: settingEdit === "warning_ratio" ? "早期警告倍率" : "予測参照期間", before: `${current}${unit}`, after: settingValid ? `${Number(settingValue)}${unit}` : "—" }]} />; })()}<label className="cs-field">新しい値 {settingEdit === "warning_ratio" ? "（0より大きく1未満）" : "（1〜365日）"}<input {...settingCheck.field("value")} type="number" step={settingEdit === "warning_ratio" ? "0.01" : "1"} value={settingValue} onChange={(event) => setSettingValue(event.target.value)} /></label>{settingCheck.error("value")}<label className="cs-field">実操作者名 <em>必須</em><input {...settingCheck.field("operator")} value={settingOperator} onChange={(event) => setSettingOperator(event.target.value)} maxLength={100} /></label>{settingCheck.error("operator")}<label className="cs-field">変更理由 <em>必須</em><input {...settingCheck.field("reason")} value={settingReason} onChange={(event) => setSettingReason(event.target.value)} maxLength={200} /></label>{settingCheck.error("reason")}{settingError && <p className="cs-message" role="alert">{settingError}</p>}<div className="cs-pair">{button("閉じる", () => setSettingEdit(""), true, settingSaving)}{button("変更を保存", () => { void saveSetting(); }, false, settingSaving)}</div></div></div>}</>;
   }
   if (path === "/manage/admin/designated-quantity") {
     const overview = preview ? previewDesignatedQuantity(data) : data.adminOverview;
