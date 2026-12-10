@@ -101,7 +101,7 @@ details.cs-card{padding-top:4px;padding-bottom:4px}details.cs-card[open]{padding
 .cs-trend-summary>div{padding:8px 6px;text-align:center;min-width:0}.cs-trend-summary>div+div{border-left:1px solid var(--cs-divider)}
 .cs-trend-summary dt{font-size:12px;color:var(--cs-muted)}
 .cs-trend-summary dd{display:flex;align-items:center;justify-content:center;gap:4px;margin:2px 0 0;font-size:16px;font-weight:700;color:var(--cs-text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.cs-trend-summary-low>div:first-child dd{color:var(--cs-error)}
+.cs-trend-summary-low>div:first-child dd{color:var(--cs-warning-text)}
 .cs-trend-limit{color:var(--cs-warning-text)}
 .cs-trend-limit .cs-trend-line{border-top:2px dashed var(--cs-warning)}
 .cs-trend-nolimit{color:var(--cs-muted)}
@@ -109,8 +109,8 @@ details.cs-card{padding-top:4px;padding-bottom:4px}details.cs-card[open]{padding
 .cs-filter-status{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;margin:-4px 0 8px;font-size:13px;color:var(--cs-muted)}.cs-filter-status .cs-small-button{min-height:44px}
 .cs-solvent-choices{list-style:none;padding:0}
 .cs-solvent-choice{width:100%;color:var(--cs-text)}.cs-solvent-choice .cs-row-body{flex:1;display:flex;flex-direction:column;gap:2px}
-.cs-big-amount-low{color:var(--cs-error)}
-.cs-detail-status{display:flex;align-items:center;justify-content:center;gap:6px;margin:4px 0 0;font-size:14px;font-weight:700;color:var(--cs-text)}.cs-detail-status.cs-detail-low{color:var(--cs-error)}
+.cs-big-amount-low{color:var(--cs-warning-text)}
+.cs-detail-status{display:flex;align-items:center;justify-content:center;gap:6px;margin:4px 0 0;font-size:14px;font-weight:700;color:var(--cs-text)}.cs-detail-status.cs-detail-low{color:var(--cs-warning-text)}
 .cs-detail-actions{width:100%;margin-top:12px}.cs-detail-actions .cs-button{margin:0}
 /* Home shows stock status first; room name as one line under the heading (#23). */
 .cs-room-line{margin:-6px 0 12px;font-size:13px;color:var(--cs-muted)}.cs-room-line strong{margin-left:4px;color:var(--cs-text)}
@@ -118,7 +118,7 @@ details.cs-card{padding-top:4px;padding-bottom:4px}details.cs-card[open]{padding
 .cs-home-summary>div{text-align:center;min-width:0;padding:0 4px}.cs-home-summary>div+div{border-left:1px solid var(--cs-divider)}
 .cs-home-summary span{display:block;font-size:12px;color:var(--cs-muted)}
 .cs-home-summary strong{display:inline-flex;align-items:center;gap:3px;margin-top:2px;font-size:20px;font-variant-numeric:tabular-nums}.cs-home-summary strong small{font-size:12px;font-weight:400;color:var(--cs-muted)}
-.cs-home-summary-low strong{color:var(--cs-error)}
+.cs-home-summary-low strong{color:var(--cs-warning-text)}
 h2.cs-alert-title{margin:0 0 2px;font-size:14px}
 .cs-alert-row>span:first-child{font-weight:700}.cs-alert-value{display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
 .cs-soon{border-left:4px solid var(--cs-input-line)}.cs-alert-title-soon{color:var(--cs-text)}.cs-soon .cs-alert-row{color:var(--cs-text)}
