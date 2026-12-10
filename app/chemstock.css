@@ -125,3 +125,5 @@ h2.cs-alert-title{margin:0 0 2px;font-size:14px}
 .cs-soon{border-left:4px solid var(--cs-input-line)}.cs-alert-title-soon{color:var(--cs-text)}.cs-soon .cs-alert-row{color:var(--cs-text)}
 .cs-home-links{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
 .cs-home-link{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;background:var(--cs-card);border:1px solid var(--cs-line);border-radius:var(--cs-radius-card);font-size:15px;font-weight:700;color:var(--cs-primary)}
+/* #40 確認モーダルの変更前後 */
+.cs-change-list{margin:4px 0 12px;font-variant-numeric:tabular-nums}.cs-change-list>div{display:grid;grid-template-columns:7.5em 1fr;gap:8px;padding:7px 0;border-bottom:1px solid var(--cs-divider)}.cs-change-list dt{font-size:12px;color:var(--cs-muted);padding-top:2px}.cs-change-list dd{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;font-size:14px;overflow-wrap:anywhere}.cs-change-list dd small{font-size:12px;color:var(--cs-muted)}.cs-change-list strong{font-weight:700}.cs-change-to{display:inline-flex;align-items:baseline;gap:6px}
