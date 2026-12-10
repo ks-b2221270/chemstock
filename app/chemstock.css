@@ -36,3 +36,10 @@
 .cs-viewport :where(a,button,select,summary,[tabindex]):focus-visible{outline:3px solid #2e6b58;outline-offset:2px;border-radius:4px}
 .cs-tabbar a:focus-visible{outline-offset:-4px}
 .cs-tabbar a.active::before{content:"";position:absolute;top:0;left:28%;right:28%;height:3px;border-radius:0 0 3px 3px;background:#2e6b58}
+
+/* Movement confirmation: make type and resulting amount the first thing read (#16). */
+.cs-confirm-type{display:flex;align-items:center;gap:6px;font-size:18px;font-weight:700;color:#2e6b58;margin-bottom:10px}.cs-confirm-type.cs-confirm-use{color:#263a31}
+.cs-confirm-amounts{width:100%;font-size:15px;font-variant-numeric:tabular-nums;border-collapse:collapse}.cs-confirm-amounts th{text-align:left;font-weight:400;color:#526459;padding:7px 0}.cs-confirm-amounts td{text-align:right;font-weight:700;padding:7px 0}.cs-confirm-after th,.cs-confirm-after td{border-top:1px solid #c8d8d0;padding-top:10px;font-size:20px;color:#263a31;font-weight:700}
+.cs-tabular{font-variant-numeric:tabular-nums}.cs-complete-after{display:block;margin-top:6px;font-size:14px}
+.cs-field-hint{display:block;margin-top:6px;font-size:12px;font-weight:400;color:#4f6057}
+.cs-segment button+button{border-left:1px solid #a6bbb0}
