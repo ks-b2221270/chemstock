@@ -81,8 +81,8 @@
 3. **実装して検証する**: 上の「UI を変更するときの進め方」と lint / build を通す。検証が失敗したら push しない
 4. **PR を出す**: base は `dxproject-2026`。本文はテンプレートに従い `Closes #<番号>`、検証結果、確認していない項目を書く。
    PR を出したら Issue に「実装 PR: #番号」とコメントし、満たした受入条件にチェックを入れる
-5. **Issue と PR を紐づける**: base が既定ブランチ（`main`）ではないため、本文の `Closes` だけでは紐づかず、マージしても Issue が自動で閉じない。
-   PR を出したら次のコマンドで Development 欄に登録し、`closingIssuesReferences` に Issue 番号が出ることを確かめる
+5. **Issue と PR を紐づける**: base が既定ブランチ（`main`）ではないため、本文の `Closes` だけでは Development 欄に紐づかない。
+   PR を出したら次のコマンドで登録し、`closingIssuesReferences` に Issue 番号が出ることを確かめる
    ```bash
    ISSUE=<Issue番号>; PR=<PR番号>
    gh api graphql \
@@ -90,7 +90,9 @@
      -f i="$(gh issue view $ISSUE --json id -q .id)" -f "p[]=$(gh pr view $PR --json id -q .id)"
    gh pr view $PR --json closingIssuesReferences -q '[.closingIssuesReferences[].number]'   # 例: [7]
    ```
-   コマンドが使えない場合は、PR 画面右の Development 欄から登録する。マージ後に Issue が閉じていなければ手で閉じる
+   コマンドが使えない場合は、PR 画面右の Development 欄から登録する。
+   紐づけても、`main` 以外へのマージでは Issue は自動で閉じない。マージ後、受入条件がすべてチェックされていることを確かめて
+   `gh issue close <Issue番号> --comment "#<PR番号> でマージ済み"` で閉じる。未チェックの条件が残っていれば閉じずに残りを確認する
 6. **PR を出した後に base が進んだら**: 履歴を書き換えず（force push しない）、最新の base を merge して検証し直す
 7. **PR を積む場合**（ほかの PR のブランチを base にする場合）: 土台の PR をマージしたら、上の PR の base を
    `gh pr edit <番号> --base dxproject-2026` で切り替えてからマージする。切り替える前にマージすると、変更が土台のブランチに入るだけで
