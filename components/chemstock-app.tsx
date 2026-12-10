@@ -525,13 +525,13 @@ function ExtraScreens(props: ExtraProps) {
     const solventId = graphSolventId || activeStock[0]?.solvent_id || "";
     const stock = activeStock.find((item) => item.solvent_id === solventId);
     return <>
-      {header("残量推移", path === "/graph/forecast" ? "/graph" : undefined)}
+      {header("残量推移")}
       {roomName && <p className="cs-muted">対象研究室：{roomName}</p>}
       <div className="cs-two-selects">
         <label className="cs-field">溶媒<select value={solventId} onChange={(event) => setGraphSolventId(event.target.value)}>{activeStock.map((item) => <option key={item.id} value={item.solvent_id}>{solventName(item.solvent_id)}</option>)}</select></label>
         <label className="cs-field">実績期間<select value={period} onChange={(event) => setPeriod(event.target.value)}><option value="7">1週間</option><option value="30">1ヶ月</option><option value="90">3ヶ月</option><option value="365">1年</option></select></label>
       </div>
-      {stock ? <StockTrend stock={stock} logs={scopedLogs} periodDays={Number(period)} name={solventName(stock.solvent_id)} roomName={roomName} /> : card("表示できる在庫がありません。")}
+      {stock ? <StockTrend stock={stock} logs={scopedLogs} periodDays={Number(period)} name={solventName(stock.solvent_id)} roomName={roomName} forecast={preview ? previewForecast(stock, data.logs, data.settings) : data.forecasts.find((item) => item.inventoryId === stock.id)} /> : card("表示できる在庫がありません。")}
     </>;
   }
   if (path === "/manage") return <>{header("管理")}{linkRow("溶媒種類管理", "/manage/types", <FlaskConical size={21} />)}{canAdmin && linkRow("管理者画面", "/manage/admin", <Shield size={21} />, undefined, unreadCount)}</>;
