@@ -55,4 +55,10 @@ jobs:
         # 検証スクリプトは initdb で一時的な DB を作る。ランナーに入っている PostgreSQL の bin を使う
         run: echo "PG_BIN_DIR=$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)" >> "$GITHUB_ENV"
       - run: npm run verify:db
+      - uses: supabase/setup-cli@v1
+        with:
+          # 型の出力が CLI のバージョンで変わらないよう、手元で生成したときと同じ版にそろえる（#55）
+          version: 3.5.0
+      - name: 生成した DB の型定義がマイグレーションと一致するか確かめる
+        run: npm run db:types:check
       - run: npm run verify:node

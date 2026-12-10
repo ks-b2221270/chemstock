@@ -10,6 +10,7 @@ import { useFieldErrors, type FieldErrors } from "@/components/use-field-errors"
 import { useDialog } from "@/components/use-dialog";
 import { StockTrend } from "@/components/stock-trend";
 import { AppSettings, DataSet, DemoAudit, Forecast, formatAmount, formatDate, formatRatio, formatSignedAmount, isThresholdInput, movementAmount, previewDesignatedQuantity, previewForecast, previewLinkEnabled, Role, Stock, StockLog } from "@/lib/chemstock-ui";
+import type { JsonPayload } from "@/lib/database";
 import "@/app/chemstock.css";
 
 type Draft = { roomId: string; solventId: string; amount: string; unit: string; type: "" | "add" | "use"; operator: string; purpose: string; occurredAt: string };
@@ -139,7 +140,7 @@ export function ChemstockApp() {
     previousIdentity.current = identity;
   }, [data]);
 
-  const executeLive = async (operation: "movement" | "cancel" | "correct" | "threshold" | "deactivate", targetId: string, payload: Record<string, unknown>, onSuccess: () => void, failureMessage: string, onError: (text: string) => void = setMessage) => {
+  const executeLive = async (operation: "movement" | "cancel" | "correct" | "threshold" | "deactivate", targetId: string, payload: JsonPayload, onSuccess: () => void, failureMessage: string, onError: (text: string) => void = setMessage) => {
     if (sending.current) return;
     sending.current = true;
     setSaving(true);

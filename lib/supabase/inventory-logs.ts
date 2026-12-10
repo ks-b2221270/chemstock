@@ -1,4 +1,4 @@
-import type { DataSet } from "@/lib/chemstock-ui";
+import { toLogStatus, type DataSet } from "@/lib/chemstock-ui";
 import type { createClient } from "./client";
 
 const LOG_BATCH_SIZE = 500;
@@ -16,7 +16,7 @@ export async function readAllInventoryLogs(client: ReturnType<typeof createClien
     if (!result.data) throw new Error("入出庫履歴の読み込みに失敗しました。");
 
     const page = result.data;
-    logs.push(...page.map((log) => ({ ...log, change_amount: Number(log.change_amount) })) as DataSet["logs"]);
+    logs.push(...page.map((log) => ({ ...log, change_amount: Number(log.change_amount), status: toLogStatus(log.status) })));
     if (page.length === 0) return logs;
 
     // Use the last returned ID even if the server caps this page below LOG_BATCH_SIZE.

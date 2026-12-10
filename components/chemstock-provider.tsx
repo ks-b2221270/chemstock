@@ -3,8 +3,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import type { JsonPayload } from "@/lib/database";
 import { readAllInventoryLogs } from "@/lib/supabase/inventory-logs";
-import { AdminEmailStatus, AdminManagement, AdminOverview, AppSettings, DataSet, demoData, Forecast, previewLinkEnabled, Role } from "@/lib/chemstock-ui";
+import { AdminEmailStatus, AdminManagement, AdminOverview, AppSettings, DataSet, demoData, Forecast, fromRpcJson, previewLinkEnabled, Role, toRole } from "@/lib/chemstock-ui";
 
 type ChemstockContextValue = {
   data: DataSet | null;
@@ -16,10 +17,10 @@ type ChemstockContextValue = {
   selectedRoomId: string;
   selectRoom: (id: string) => void;
   mutateDemo: (change: (data: DataSet) => DataSet) => void;
-  runCommand: (operation: "movement" | "cancel" | "correct" | "threshold" | "deactivate", targetId: string, payload: Record<string, unknown>) => Promise<void>;
+  runCommand: (operation: "movement" | "cancel" | "correct" | "threshold" | "deactivate", targetId: string, payload: JsonPayload) => Promise<void>;
   runNotificationCommand: (notificationId: string, payload: { status: "acknowledged" | "resolved"; operatorName: string; reason: string | null }) => Promise<void>;
   runActivateRoomSolvent: (roomId: string, solventId: string, operatorName: string, reason: string) => Promise<void>;
-  runAdminManagementCommand: (operation: "create_solvent" | "update_designated" | "update_setting", targetId: string | null, payload: Record<string, unknown>) => Promise<void>;
+  runAdminManagementCommand: (operation: "create_solvent" | "update_designated" | "update_setting", targetId: string | null, payload: JsonPayload) => Promise<void>;
   setPreviewRole: (role: Role) => void;
   href: (path: string) => string;
 };
@@ -119,7 +120,7 @@ export function ChemstockProvider({ children }: { children: React.ReactNode }) {
         ]);
         const problem = [rooms, solvents, stocks, settingsResult, forecastsResult].find((result) => result.error)?.error;
         if (problem) throw problem;
-        const settings = settingsResult.data as AppSettings;
+        const settings = fromRpcJson<AppSettings | null>(settingsResult.data);
         if (!settings || !Number.isFinite(Number(settings.unitGalToL)) || !Number.isFinite(Number(settings.unitTokanToL)) || !Number.isInteger(Number(settings.forecastWindowDays))) {
           throw new Error("換算・予測設定を取得できません。もう一度読み込んでください。");
         }
@@ -132,14 +133,14 @@ export function ChemstockProvider({ children }: { children: React.ReactNode }) {
           ]);
           if (overview.error) throw overview.error;
           if (management.error) throw management.error;
-          adminOverview = overview.data as AdminOverview;
-          adminManagement = management.data as AdminManagement;
+          adminOverview = fromRpcJson<AdminOverview>(overview.data);
+          adminManagement = fromRpcJson<AdminManagement>(management.data);
           // The email migration is optional until the institution enables it.
-          if (!emailStatus.error) adminEmailStatus = emailStatus.data as AdminEmailStatus;
+          if (!emailStatus.error) adminEmailStatus = fromRpcJson<AdminEmailStatus>(emailStatus.data);
         }
         if (cancelled) return;
         const next: DataSet = {
-          account: accountResult.data as DataSet["account"],
+          account: { ...accountResult.data, role: toRole(accountResult.data.role) },
           rooms: rooms.data || [],
           solvents: (solvents.data || []).map((solvent) => ({ ...solvent, designated_quantity: adminManagement?.solvents.find((item) => item.id === solvent.id)?.designatedQuantity ?? null })),
           stocks: (stocks.data || []).map((stock) => ({ ...stock, amount: Number(stock.amount), opening_amount: Number(stock.opening_amount), low_stock_threshold: stock.low_stock_threshold == null ? null : Number(stock.low_stock_threshold) })),
@@ -147,7 +148,7 @@ export function ChemstockProvider({ children }: { children: React.ReactNode }) {
           audits: [],
           notices: adminOverview?.notifications || [],
           settings: { unitGalToL: Number(settings.unitGalToL), unitTokanToL: Number(settings.unitTokanToL), forecastWindowDays: Number(settings.forecastWindowDays) },
-          forecasts: (forecastsResult.data || []) as Forecast[],
+          forecasts: fromRpcJson<Forecast[] | null>(forecastsResult.data) || [],
           adminOverview,
           adminEmailStatus,
           adminManagement,
@@ -176,7 +177,7 @@ export function ChemstockProvider({ children }: { children: React.ReactNode }) {
     setData((current) => current ? change(current) : current);
   }, [preview]);
 
-  const runCommand = useCallback(async (operation: "movement" | "cancel" | "correct" | "threshold" | "deactivate", targetId: string, payload: Record<string, unknown>) => {
+  const runCommand = useCallback(async (operation: "movement" | "cancel" | "correct" | "threshold" | "deactivate", targetId: string, payload: JsonPayload) => {
     if (preview) throw new Error("画面確認用データにはDBのCommandを実行できません。");
     const signature = JSON.stringify([dataRef.current?.account.id, operation, targetId, payload]);
     const key = pendingKeyFor(signature);
@@ -243,7 +244,7 @@ export function ChemstockProvider({ children }: { children: React.ReactNode }) {
     setReloadVersion((version) => version + 1);
   }, [preview]);
 
-  const runAdminManagementCommand = useCallback(async (operation: "create_solvent" | "update_designated" | "update_setting", targetId: string | null, payload: Record<string, unknown>) => {
+  const runAdminManagementCommand = useCallback(async (operation: "create_solvent" | "update_designated" | "update_setting", targetId: string | null, payload: JsonPayload) => {
     if (preview) throw new Error("画面確認用データにはDBのCommandを実行できません。");
     const signature = JSON.stringify([dataRef.current?.account.id, operation, targetId, payload]);
     const key = pendingKeyFor(signature);
