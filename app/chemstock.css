@@ -60,3 +60,20 @@
 .cs-notice-warning{border-left-color:#a06116}.cs-notice-warning .cs-notice-level{color:#a06116}
 .cs-notice-normal .cs-notice-level{color:#2e6b58}
 .cs-dq span{display:inline-flex;align-items:center;gap:5px}
+
+/* UI/UX rules (#18): inputs 16px, tap targets 44px, text 12px+, contrast 4.5:1 on mint and white. */
+.cs-field input,.cs-field select,.cs-stepper input,.cs-stepper select,.cs-demo-bar select{font-size:16px}
+.cs-segment button{min-height:44px}
+.cs-stepper button{width:44px;height:44px}.cs-stepper input,.cs-stepper select{height:44px}
+.cs-quick-steps button{min-height:44px;font-size:12px}
+.cs-viewport summary{display:flex;align-items:center;gap:6px;min-height:44px;list-style:none;cursor:pointer}.cs-viewport summary::-webkit-details-marker{display:none}.cs-viewport summary::before{content:"";flex:none;border-left:6px solid currentColor;border-top:5px solid transparent;border-bottom:5px solid transparent;transition:none}.cs-viewport details[open]>summary::before{transform:rotate(90deg)}
+.cs-alert-row{min-height:44px}
+.cs-inline-link{display:inline-flex;align-items:center;min-height:44px}
+.cs-tabbar a{font-size:12px}
+.cs-field em{font-size:12px}
+.cs-record small,.cs-row-body small,.cs-field small,.cs-chart-legend,.cs-properties strong,.cs-dq-breakdown thead th{font-size:12px}
+.cs-badge{font-size:12px;min-width:22px;height:22px}
+.cs-muted,.cs-field small,.cs-count,.cs-big-card small,.cs-record small,.cs-row-body small,.cs-card small,.cs-properties small,.cs-summary span,.cs-chart-legend,.cs-dq-breakdown thead th{color:#56675e}
+.cs-negative{color:#8a5212}
+.cs-option{position:relative;min-height:44px;cursor:pointer}.cs-option:has(input:focus-visible){outline:3px solid #2e6b58;outline-offset:2px}
+details.cs-card{padding-top:4px;padding-bottom:4px}details.cs-card[open]{padding-bottom:16px}
