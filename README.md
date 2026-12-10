@@ -44,7 +44,7 @@ npm run dev
 | ジョブ | 実行するもの |
 | --- | --- |
 | lint・型チェック・単体テスト・build | `npm run lint`、`npm run typecheck`、`npm test`、`npm run build` |
-| DB・Node の検証スクリプト | `npm run verify:db`（一時 PostgreSQL でスキーマ・在庫操作の RPC・旧版からの移行）、`npm run verify:node`（ログイン・メール worker・GAS の模擬送信） |
+| DB・Node の検証スクリプト | `npm run verify:db`（一時 PostgreSQL でスキーマ・在庫操作の RPC・旧版からの移行）、`npm run db:types:check`（DB の型定義が最新か）、`npm run verify:node`（ログイン・メール worker・GAS の模擬送信） |
 
 手元では同じコマンドをそのまま実行できます（Node.js 22.18 以降、Python 3、`initdb`・`pg_ctl`・`psql` が必要。PostgreSQL の場所は `PG_BIN_DIR` で指定できます）。
 
@@ -54,6 +54,8 @@ npm run lint && npm run typecheck && npm test && npm run build
 npm run verify:db && npm run verify:node
 ```
 
+- DB の型定義（`lib/database.types.ts`）は、マイグレーションから生成したファイルです（#55）。マイグレーションを変えたら `npm run db:types` で作り直してコミットします。一時 PostgreSQL にマイグレーションを適用し、Supabase CLI（3.5.0）の `supabase gen types` で生成します（Docker・接続先の Supabase は不要）。CI は `npm run db:types:check` で、ファイルが古くなっていないかを確かめます。生成では表せない点（null を受け取る RPC の引数など）は `lib/database.ts` で上書きし、画面とサーバーはそちらを使います。
+- Node.js のバージョンは `package.json` の `engines`（`24.x`）で指定しています。Vercel もこの指定でビルドします。
 - 単体テスト（`tests/*.test.mjs`）は、数量の換算・入力の検証・量と倍率の表示など、画面の純粋なロジックを `node:test` で確かめます。`lib/chemstock-ui.ts` を Node の型除去で直接読み込みます。
 - `dxproject-2026` はブランチ保護で、CI の 2 つのジョブが成功しないと PR をマージできません。
 - CI が失敗したら、ログの失敗したステップを手元で同じコマンドで再現して直し、同じブランチに push します（force push はしない）。

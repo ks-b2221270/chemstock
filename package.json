@@ -1,5 +1,8 @@
 {
   "private": true,
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -9,7 +12,9 @@
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"tests/**/*.test.mjs\"",
     "verify:db": "python3 -E scripts/verify_core_schema.py && python3 -E scripts/verify_inventory_commands.py && python3 -E scripts/verify_legacy_migration.py",
     "verify:node": "node scripts/verify_account_login.mjs && node scripts/verify_account_login_sdk.mjs && node scripts/verify_account_login_action.mjs && node --test scripts/verify_email_worker.mjs scripts/verify_google_mail_script.mjs",
-    "test-accounts:create": "node scripts/create_test_accounts.mjs"
+    "test-accounts:create": "node scripts/create_test_accounts.mjs",
+    "db:types": "python3 scripts/gen_db_types.py",
+    "db:types:check": "python3 scripts/gen_db_types.py --check"
   },
   "dependencies": {
     "@radix-ui/react-checkbox": "^1.3.1",
@@ -17,8 +22,8 @@
     "@radix-ui/react-icons": "^1.3.2",
     "@radix-ui/react-label": "^2.1.6",
     "@radix-ui/react-slot": "^1.2.2",
-    "@supabase/ssr": "latest",
-    "@supabase/supabase-js": "latest",
+    "@supabase/ssr": "^0.7.0",
+    "@supabase/supabase-js": "^2.84.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^0.511.0",
@@ -29,13 +34,12 @@
     "tailwind-merge": "^3.4.0"
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3",
-    "@types/node": "^20",
+    "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "autoprefixer": "^10.4.22",
     "eslint": "^9",
-    "eslint-config-next": "15.3.1",
+    "eslint-config-next": "^16.1.1",
     "postcss": "^8.5.6",
     "tailwindcss": "^3.4.18",
     "typescript": "^5"

@@ -1,14 +1,38 @@
-export type Role = "lab" | "solvent_room_admin" | "global_admin";
-export type Room = { id: string; name: string };
-export type Solvent = { id: string; name: string; cas_number: string | null; formula: string | null; molecular_weight: string | null; designated_quantity?: number | null };
-export type Stock = { id: string; room_id: string; solvent_id: string; amount: number; opening_amount: number; opened_at: string; low_stock_threshold: number | null; is_active: boolean; last_updated?: string };
-export type StockLog = { id: string; inventory_id: string; change_amount: number; operator_name: string; purpose: string | null; status: "active" | "cancelled"; occurred_at: string };
+import type { Database, Json } from "./database";
+
+// テーブルの行の型は、マイグレーションから生成した lib/database.types.ts（lib/database.ts 経由）から作る（#55）。
+// DB で check 制約にしている文字列（role・status）は、生成型では string なので、下の toRole などで絞り込む。
+type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
+export const ROLES = ["lab", "solvent_room_admin", "global_admin"] as const;
+export type Role = (typeof ROLES)[number];
+export type Room = Pick<Row<"rooms">, "id" | "name">;
+export type Solvent = Pick<Row<"solvents">, "id" | "name" | "cas_number" | "formula" | "molecular_weight"> & { designated_quantity?: number | null };
+export type Stock = Pick<Row<"inventory">, "id" | "room_id" | "solvent_id" | "amount" | "opening_amount" | "opened_at" | "low_stock_threshold" | "is_active"> & { last_updated?: string };
+export type StockLog = Pick<Row<"inventory_logs">, "id" | "inventory_id" | "change_amount" | "operator_name" | "purpose" | "occurred_at"> & { status: "active" | "cancelled" };
 export type DemoAudit = { id: string; account_id: string; target_type: "log" | "inventory" | "notification"; target_id: string; action: "cancel" | "correct" | "threshold" | "deactivate" | "status_change"; operator_name: string; reason: string; before_value: Record<string, unknown>; after_value: Record<string, unknown>; created_at: string };
 export type Notice = { id: string; message: string; ratio: number; status: "unread" | "acknowledged" | "resolved"; notified_at: string };
 export type AdminOverview = { totalRatio: number; warningRatio: number; state: "normal" | "warning" | "exceeded"; breakdown: { solventId: string; solventName: string; amount: number; baseUnit: "L"; designatedQuantity: number; ratio: number }[]; unconfiguredSolvents: { solventId: string; solventName: string; amount: number }[]; unreadNotificationCount: number; notifications: Notice[] };
 export type AdminEmailStatus = { enabled: boolean; recipientEmail: string | null; senderEmail: string | null; pendingCount: number; acceptedCount: number; failedCount: number; recentFailures: { notificationId: string; errorCode: string; updatedAt: string }[] };
 export type AdminManagement = { solvents: { id: string; designatedQuantity: number | null }[]; warningRatio: number; forecastWindowDays: number };
-export type Account = { id: string; room_id: string | null; role: Role; login_id: string };
+export type Account = Pick<Row<"accounts">, "id" | "room_id" | "login_id"> & { role: Role };
+
+/** accounts.role（check 制約付きの text）を Role に絞り込む。想定外の値は読み込みエラーにする */
+export function toRole(value: string): Role {
+  const role = ROLES.find((item) => item === value);
+  if (!role) throw new Error("アカウントの権限を読み取れません。");
+  return role;
+}
+/** inventory_logs.status（check 制約付きの text）を絞り込む */
+export function toLogStatus(value: string): StockLog["status"] {
+  if (value === "active" || value === "cancelled") return value;
+  throw new Error("入出庫履歴の状態を読み取れません。");
+}
+/**
+ * jsonb を返す RPC（app_settings・admin_overview など）の結果を画面の型として受け取る。
+ * 生成型では戻り値が Json になり列の形を表せないため、ここだけで型を付ける。
+ * 形はマイグレーションの関数が決め、scripts/verify_inventory_commands.py などの検証で確かめている。
+ */
+export const fromRpcJson = <T>(value: Json): T => value as T;
 export type AppSettings = { unitGalToL: number; unitTokanToL: number; forecastWindowDays: number };
 export type Forecast = { inventoryId: string; status: "forecast" | "no_outbound_history" | "threshold_not_set" | "already_below_threshold" | "inactive" | "beyond_horizon"; dailyUse: number; daysUntilLow: number | null; forecastAt: string | null };
 export type DataSet = { account: Account; rooms: Room[]; solvents: Solvent[]; stocks: Stock[]; logs: StockLog[]; audits: DemoAudit[]; notices: Notice[]; settings: AppSettings; forecasts: Forecast[]; adminOverview?: AdminOverview | null; adminEmailStatus?: AdminEmailStatus | null; adminManagement?: AdminManagement | null };
