@@ -23,6 +23,8 @@
 - `components/chemstock-app.tsx` と `app/chemstock.css` は全画面が共有するので、変更は最小限の差分にする
 
 ## デザイントークン
+`app/chemstock.css` の `:root` に CSS 変数（`--cs-primary`・`--cs-radius-card` など）として定義してある。スタイルでは色・角丸・余白の値を直接書かず、変数を参照する。
+
 | 用途 | 値 |
 |---|---|
 | 背景（ミント） | `#D5EBE1`（外枠 `#EAF1ED`） |
