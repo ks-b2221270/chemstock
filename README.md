@@ -37,6 +37,27 @@ npm run dev
 
 `supabase/setup.sql` は旧デモ向けであり、上記の基礎マイグレーションを適用するDBへ投入しません。詳細は [supabase/README.md](supabase/README.md) を参照してください。
 
+## 検証（CI と同じ内容）
+
+`dxproject-2026`・`main` への PR と `dxproject-2026` への push で、GitHub Actions（`.github/workflows/ci.yml`）が次の 2 つのジョブを実行します（#53）。
+
+| ジョブ | 実行するもの |
+| --- | --- |
+| lint・型チェック・単体テスト・build | `npm run lint`、`npm run typecheck`、`npm test`、`npm run build` |
+| DB・Node の検証スクリプト | `npm run verify:db`（一時 PostgreSQL でスキーマ・在庫操作の RPC・旧版からの移行）、`npm run verify:node`（ログイン・メール worker・GAS の模擬送信） |
+
+手元では同じコマンドをそのまま実行できます（Node.js 22.18 以降、Python 3、`initdb`・`pg_ctl`・`psql` が必要。PostgreSQL の場所は `PG_BIN_DIR` で指定できます）。
+
+```bash
+npm ci
+npm run lint && npm run typecheck && npm test && npm run build
+npm run verify:db && npm run verify:node
+```
+
+- 単体テスト（`tests/*.test.mjs`）は、数量の換算・入力の検証・量と倍率の表示など、画面の純粋なロジックを `node:test` で確かめます。`lib/chemstock-ui.ts` を Node の型除去で直接読み込みます。
+- `dxproject-2026` はブランチ保護で、CI の 2 つのジョブが成功しないと PR をマージできません。
+- CI が失敗したら、ログの失敗したステップを手元で同じコマンドで再現して直し、同じブランチに push します（force push はしない）。
+
 ## ローカル検証
 
 変更した機能に合わせて、既存の検証スクリプトをまとめて実行できます。
