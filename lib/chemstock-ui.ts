@@ -16,6 +16,9 @@ export type DataSet = { account: Account; rooms: Room[]; solvents: Solvent[]; st
 const now = new Date();
 const ago = (days: number) => new Date(now.getTime() - days * 86400000).toISOString();
 
+// 本番ビルドでは画面確認用データへの導線を出さない。開発環境と Vercel のプレビューデプロイでだけ表示する。
+export const previewLinkEnabled = process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_VERCEL_ENV === "preview";
+
 export const demoData: DataSet = {
   account: { id: "demo-account", room_id: "room-yamada", role: "solvent_room_admin", login_id: "山田研" },
   rooms: [{ id: "room-yamada", name: "山田研" }, { id: "room-suzuki", name: "鈴木研" }],
@@ -32,6 +35,7 @@ export const demoData: DataSet = {
     { id: "stock-acetone", room_id: "room-yamada", solvent_id: "acetone", amount: 2, opening_amount: 3, opened_at: ago(30), low_stock_threshold: 5, is_active: true },
     { id: "stock-toluene", room_id: "room-yamada", solvent_id: "toluene", amount: 1.5, opening_amount: 1.5, opened_at: ago(30), low_stock_threshold: 3, is_active: true },
     { id: "stock-other", room_id: "room-suzuki", solvent_id: "methanol", amount: 21, opening_amount: 21, opened_at: ago(30), low_stock_threshold: 4, is_active: true },
+    { id: "stock-suzuki-hexane", room_id: "room-suzuki", solvent_id: "hexane", amount: 180, opening_amount: 180, opened_at: ago(30), low_stock_threshold: 20, is_active: true },
   ],
   logs: [
     { id: "log-1", inventory_id: "stock-methanol", change_amount: 3, operator_name: "学生A", purpose: null, status: "active", occurred_at: ago(2) },
@@ -39,7 +43,7 @@ export const demoData: DataSet = {
     { id: "log-3", inventory_id: "stock-ethanol", change_amount: -2, operator_name: "学生A", purpose: "洗浄", status: "active", occurred_at: ago(7) },
   ],
   audits: [],
-  notices: [{ id: "notice-1", message: "溶媒庫の指定数量の合算倍率が基準を超えました", ratio: 1.08, status: "unread", notified_at: ago(1) }],
+  notices: [{ id: "notice-1", message: "指定数量の倍数が 1.09 になり、1.0以上となりました", ratio: 1.0913, status: "unread", notified_at: ago(1) }],
   settings: { unitGalToL: 3.8, unitTokanToL: 18, forecastWindowDays: 30 },
   forecasts: [],
   adminEmailStatus: { enabled: false, recipientEmail: null, senderEmail: null, pendingCount: 0, acceptedCount: 0, failedCount: 0, recentFailures: [] },

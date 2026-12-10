@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { readAllInventoryLogs } from "@/lib/supabase/inventory-logs";
-import { AdminEmailStatus, AdminManagement, AdminOverview, AppSettings, DataSet, demoData, Forecast, Role } from "@/lib/chemstock-ui";
+import { AdminEmailStatus, AdminManagement, AdminOverview, AppSettings, DataSet, demoData, Forecast, previewLinkEnabled, Role } from "@/lib/chemstock-ui";
 
 type ChemstockContextValue = {
   data: DataSet | null;
@@ -25,7 +25,7 @@ type ChemstockContextValue = {
 };
 
 const ChemstockContext = createContext<ChemstockContextValue | null>(null);
-const DEMO_KEY = "chemstock-screen-preview-v1";
+const DEMO_KEY = "chemstock-screen-preview-v2";
 const PENDING_KEY = "chemstock-pending-commands-v1";
 
 function pendingKeyFor(signature: string) {
@@ -95,7 +95,7 @@ export function ChemstockProvider({ children }: { children: React.ReactNode }) {
     async function fetchData() {
       if (!dataRef.current) setLoading(true);
       if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
-        setError("Supabase の接続設定がありません。画面確認は /preview から行えます。");
+        setError(previewLinkEnabled ? "Supabase の接続設定がありません。画面確認は /preview から行えます。" : "Supabase の接続設定がありません。");
         setData(null);
         setLoading(false);
         return;
