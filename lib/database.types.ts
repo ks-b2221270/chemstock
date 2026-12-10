@@ -1,6 +1,5 @@
 // このファイルは scripts/gen_db_types.py が supabase/migrations から生成する。手で編集しない。
 // マイグレーションを変えたら `npm run db:types` で作り直す（CI は `--check` で差分を確かめる）。
-
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
