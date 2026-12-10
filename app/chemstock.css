@@ -88,7 +88,6 @@
 .cs-record small,.cs-row-body small,.cs-field small,.cs-chart-legend,.cs-properties strong,.cs-dq-breakdown thead th{font-size:12px}
 .cs-badge{font-size:12px;min-width:22px;height:22px}
 .cs-muted,.cs-field small,.cs-record small,.cs-row-body small,.cs-card small,.cs-properties small,.cs-summary span,.cs-chart-legend,.cs-dq-breakdown thead th{color:var(--cs-muted)}
-.cs-negative{color:var(--cs-warning-text)}
 .cs-option{position:relative;min-height:44px;cursor:pointer}.cs-option:has(input:focus-visible){outline:3px solid var(--cs-primary);outline-offset:2px}
 details.cs-card{padding-top:4px;padding-bottom:4px}details.cs-card[open]{padding-bottom:16px}
 /* Field errors (#20): shown right under the field, cleared as soon as the value is fixed. var(--cs-error) is 4.57:1 on mint, 5.72:1 on white. */
@@ -127,3 +126,16 @@ h2.cs-alert-title{margin:0 0 2px;font-size:14px}
 .cs-home-link{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;background:var(--cs-card);border:1px solid var(--cs-line);border-radius:var(--cs-radius-card);font-size:15px;font-weight:700;color:var(--cs-primary)}
 /* #40 確認モーダルの変更前後 */
 .cs-change-list{margin:4px 0 12px;font-variant-numeric:tabular-nums}.cs-change-list>div{display:grid;grid-template-columns:7.5em 1fr;gap:8px;padding:7px 0;border-bottom:1px solid var(--cs-divider)}.cs-change-list dt{font-size:12px;color:var(--cs-muted);padding-top:2px}.cs-change-list dd{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;font-size:14px;overflow-wrap:anywhere}.cs-change-list dd small{font-size:12px;color:var(--cs-muted)}.cs-change-list strong{font-weight:700}.cs-change-to{display:inline-flex;align-items:baseline;gap:6px}
+/* #41 入出庫履歴・数値の桁 */
+.cs-log-list{list-style:none;margin:0 0 13px;padding:0 14px}.cs-log{padding:10px 0;border-top:1px solid var(--cs-divider)}.cs-log:first-child{border-top:0}
+.cs-log-main{display:flex;align-items:baseline;gap:8px;min-width:0}.cs-log-type{display:inline-flex;align-items:center;gap:2px;flex:none;font-size:12px;color:var(--cs-muted)}.cs-log-name{font-size:14px;font-weight:700;min-width:0;overflow-wrap:anywhere}
+.cs-log-amount{margin-left:auto;flex:none;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right;color:var(--cs-text)}
+.cs-log-sub{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px}.cs-log-meta{display:flex;flex-direction:column;gap:1px;min-width:0;font-size:12px;color:var(--cs-muted);font-variant-numeric:tabular-nums}.cs-log-purpose{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cs-log-actions{display:flex;gap:6px;flex:none}.cs-log-action{display:inline-flex;align-items:center;justify-content:center;min-width:52px;min-height:44px;padding:0 10px;line-height:1;text-decoration:none}
+.cs-log-cancelled .cs-log-name,.cs-log-cancelled .cs-log-amount{color:var(--cs-muted)}.cs-log-cancelled del{text-decoration-thickness:1px}
+.cs-log-cancelled-label{flex:none;font-size:12px;color:var(--cs-muted);border:1px solid var(--cs-input-line);border-radius:var(--cs-radius-input);padding:0 5px}
+.cs-log-more{display:block;min-height:44px;margin:-6px 0 13px;background:none;border:0;padding:0;text-align:left}
+.cs-row-amount{min-width:6.5em;text-align:right;font-variant-numeric:tabular-nums}
+.cs-edit-target{display:flex;flex-direction:column;gap:3px}.cs-edit-target strong{font-size:15px;font-variant-numeric:tabular-nums}.cs-edit-kind-hint{margin:8px 0 0;font-size:13px;color:var(--cs-text)}.cs-edit-target .cs-inline-link{align-self:flex-start;min-height:44px;background:none;border:0;padding:0}
+.cs-cancel-change small{display:block;font-size:12px;font-weight:400;color:var(--cs-muted)}
+
