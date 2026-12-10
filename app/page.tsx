@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
+import { previewLinkEnabled } from "@/lib/chemstock-ui";
 import { signInAction } from "./actions";
 import "./chemstock.css";
 
@@ -24,7 +25,7 @@ export default function LoginScreen() {
             <summary>ログインできないとき</summary>
             <p>ID・パスワードの確認や回復は、研究室の管理者へ依頼してください。</p>
           </details>
-          <Link className="cs-inline-link" href="/preview">画面確認用データを開く</Link>
+          {previewLinkEnabled && <Link className="cs-inline-link" href="/preview">画面確認用データを開く</Link>}
         </div>
       </main>
     </div>
