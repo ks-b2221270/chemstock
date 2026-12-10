@@ -47,3 +47,16 @@
 .cs-tabular{font-variant-numeric:tabular-nums}.cs-complete-after{display:block;margin-top:6px;font-size:14px}
 .cs-field-hint{display:block;margin-top:6px;font-size:12px;font-weight:400;color:#4f6057}
 .cs-segment button+button{border-left:1px solid #a6bbb0}
+
+/* Designated quantity status for admins: home row, notice severity, monitor icon (#17). */
+.cs-dq-status{padding:0;border-left-width:4px}.cs-dq-status-row{display:flex;align-items:center;gap:11px;min-height:56px;padding:12px 14px;color:#263a31}.cs-dq-status-row .cs-row-body small{font-size:12px;color:#4f6057}
+.cs-dq-status-notice{border-top:1px solid #e1eae5;min-height:48px}
+.cs-dq-status-normal{border-left-color:#2e6b58}.cs-dq-status-normal>.cs-dq-status-row>svg:first-child{color:#2e6b58}
+.cs-dq-status-warning{border-left-color:#a06116}.cs-dq-status-warning>.cs-dq-status-row:first-child>svg:first-child,.cs-dq-status-warning>.cs-dq-status-row:first-child strong{color:#a06116}
+.cs-dq-status-exceeded{border-left-color:#b24032}.cs-dq-status-exceeded>.cs-dq-status-row:first-child>svg:first-child,.cs-dq-status-exceeded>.cs-dq-status-row:first-child strong{color:#b24032}
+.cs-notice-tabs{margin-bottom:12px}
+.cs-notice{border-left-width:4px}.cs-notice-level{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;margin-bottom:6px}
+.cs-notice-exceeded{border-left-color:#b24032}.cs-notice-exceeded .cs-notice-level{color:#b24032}
+.cs-notice-warning{border-left-color:#a06116}.cs-notice-warning .cs-notice-level{color:#a06116}
+.cs-notice-normal .cs-notice-level{color:#2e6b58}
+.cs-dq span{display:inline-flex;align-items:center;gap:5px}

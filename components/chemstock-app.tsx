@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowLeft, BarChart3, Beaker, Bell, Check, ChevronRight, FlaskConical, Home, LogOut, Minus, Plus, Search, Settings, Shield, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, ArrowLeft, BarChart3, Beaker, Bell, Check, ChevronRight, CircleCheck, OctagonAlert, FlaskConical, Home, LogOut, Minus, Plus, Search, Settings, Shield, SlidersHorizontal } from "lucide-react";
 import { signOutAction } from "@/app/actions";
 import { useChemstock } from "@/components/chemstock-provider";
 import { StockTrend } from "@/components/stock-trend";
@@ -19,6 +19,10 @@ const RESULT_KEY = "chemstock-last-movement";
 const signedAmountText = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${formatAmount(Math.abs(value))}`;
 const typeLabel = (type: Draft["type"]) => type === "add" ? "追加" : type === "use" ? "使用" : "未選択";
 const adminRoles: Role[] = ["solvent_room_admin", "global_admin"];
+type DqState = "normal" | "warning" | "exceeded";
+const dqStateFor = (ratio: number, warning: number): DqState => ratio >= 1 ? "exceeded" : ratio >= warning ? "warning" : "normal";
+const dqLabel: Record<DqState, string> = { normal: "基準内", warning: "接近", exceeded: "基準超過" };
+const DqIcon = ({ state, size = 18 }: { state: DqState; size?: number }) => state === "exceeded" ? <OctagonAlert size={size} aria-hidden="true" /> : state === "warning" ? <AlertTriangle size={size} aria-hidden="true" /> : <CircleCheck size={size} aria-hidden="true" />;
 const forecastLabel = (value: string) => `${new Date(value).toLocaleDateString("ja-JP", { year: "numeric", month: "numeric", day: "numeric" })}頃に下限到達の見込み`;
 
 function demoLogAudit(data: DataSet, beforeLog: StockLog, afterLog: StockLog, beforeAmount: number, afterAmount: number, action: "cancel" | "correct", operatorName: string, reason: string): DemoAudit {
@@ -168,6 +172,8 @@ export function ChemstockApp() {
   const signedAmount = (positiveAmount || 0) * (draft.type === "add" ? 1 : draft.type === "use" ? -1 : 0);
   const stepByLitres = (delta: number) => updateDraft({ unit: "L", amount: String(Number(Math.max(0, toLitres(Number(draft.amount || 0), draft.unit, data.settings) + delta).toFixed(2))) });
   const unreadCount = canAdmin ? preview ? data.notices.filter((notice) => notice.status === "unread").length : data.adminOverview?.unreadNotificationCount || 0 : 0;
+  const dqOverview = canAdmin ? preview ? previewDesignatedQuantity(data) : data.adminOverview : null;
+  const dqWarning = data.adminManagement?.warningRatio ?? data.adminOverview?.warningRatio ?? 0.8;
   const forecastFor = (stock: Stock): Forecast | undefined => preview ? previewForecast(stock, data.logs, data.settings) : data.forecasts.find((item) => item.inventoryId === stock.id);
   const selectableSolvents = data.solvents.filter((solvent) => scopedStocks.some((stock) => stock.solvent_id === solvent.id && stock.is_active));
   const detailId = path.startsWith("/inventory/detail/") ? decodeURIComponent(path.split("/")[3]) : "";
@@ -261,6 +267,10 @@ export function ChemstockApp() {
     const low = scopedStocks.filter((stock) => stock.is_active && stock.low_stock_threshold != null && stock.amount <= stock.low_stock_threshold);
     const upcoming = scopedStocks.filter((stock) => stock.is_active && forecastFor(stock)?.status === "forecast").sort((a, b) => (forecastFor(a)?.forecastAt || "").localeCompare(forecastFor(b)?.forecastAt || ""));
     content = <>{header("ホーム", undefined, preview ? undefined : <form action={signOutAction} onSubmit={() => sessionStorage.removeItem(DRAFT_KEY)}><button aria-label="ログアウト" className="cs-icon-button"><LogOut size={19} /></button></form>)}
+      {canAdmin && (dqOverview ? (() => { const state = dqStateFor(dqOverview.totalRatio, dqWarning); return <div className={`cs-card cs-dq-status cs-dq-status-${state}`}>
+        <Link className="cs-dq-status-row" href={href("/manage/admin/designated-quantity")}><DqIcon state={state} size={22} /><span className="cs-row-body"><strong>指定数量：{dqLabel[state]}</strong><small>溶媒庫の合算倍率 {Number(dqOverview.totalRatio).toFixed(2)} 倍</small></span><ChevronRight size={18} aria-hidden="true" /></Link>
+        {unreadCount > 0 && <Link className="cs-dq-status-row cs-dq-status-notice" href={href("/manage/admin/notifications")}><Bell size={18} aria-hidden="true" /><span className="cs-row-body"><strong>未確認の通知 {unreadCount}件</strong></span><ChevronRight size={18} aria-hidden="true" /></Link>}
+      </div>; })() : <Link className="cs-card cs-dq-status cs-dq-status-row" href={href("/manage/admin/designated-quantity")}><AlertTriangle size={20} aria-hidden="true" /><span className="cs-row-body"><strong>指定数量の状態を取得できませんでした</strong><small>指定数量モニターで確認してください</small></span><ChevronRight size={18} aria-hidden="true" /></Link>)}
       {room && card(<span>研究室：<strong>{room.name}</strong></span>, "cs-room-card")}
       {(low.length > 0 || upcoming.length > 0) && card(<><strong className="cs-alert-title"><AlertTriangle size={18} />在庫のお知らせ</strong>{low.map((stock) => <Link className="cs-alert-row" href={href(`/inventory/detail/${stock.id}`)} key={stock.id}>{namedStock(stock)}：下限以下（残量 {formatAmount(stock.amount)}）<ChevronRight size={15} /></Link>)}{upcoming.slice(0, 3).map((stock) => <Link className="cs-alert-row" href={href(`/inventory/detail/${stock.id}`)} key={stock.id}>{namedStock(stock)}：{forecastLabel(forecastFor(stock)!.forecastAt!)}<ChevronRight size={15} /></Link>)}{upcoming.length > 3 && <details><summary>ほか{upcoming.length - 3}件</summary>{upcoming.slice(3).map((stock) => <Link className="cs-alert-row" href={href(`/inventory/detail/${stock.id}`)} key={stock.id}>{namedStock(stock)}：{forecastLabel(forecastFor(stock)!.forecastAt!)}</Link>)}</details>}</>, "cs-alert")}
       <div className="cs-home-cards"><Link className="cs-big-card" href={href("/inventory/adjust")}><span className="cs-big-icon"><Beaker size={39} /></span><strong>入庫・使用を記録</strong><small>溶媒の入出庫を記録します</small></Link><Link className="cs-big-card cs-blue" href={href("/inventory")}><span className="cs-big-icon"><Search size={39} /></span><strong>溶媒の在庫閲覧</strong><small>現在の在庫を検索します</small></Link></div>
@@ -494,15 +504,16 @@ function ExtraScreens(props: ExtraProps) {
   if (path === "/manage/admin") return <>{header("管理者画面", "/manage")}{linkRow("通知一覧", "/manage/admin/notifications", <Bell size={21} />, undefined, unreadCount)}{linkRow("指定数量モニター", "/manage/admin/designated-quantity", <AlertTriangle size={21} />)}{linkRow("利用履歴分析", "/manage/admin/analysis", <BarChart3 size={21} />)}{linkRow("溶媒マスタ管理", "/manage/admin/master", <FlaskConical size={21} />)}{linkRow("各種設定", "/manage/admin/settings", <SlidersHorizontal size={21} />)}</>;
   if (path === "/manage/admin/notifications") {
     const notices = data.notices.filter((n) => n.status === noticeFilter);
+    const warningRatio = data.adminManagement?.warningRatio ?? data.adminOverview?.warningRatio ?? 0.8;
     return <>{header("通知一覧", "/manage/admin")}
-      <div className="cs-segment cs-notice-tabs">{(["unread", "acknowledged", "resolved"] as const).map((status) => <button key={status} className={noticeFilter === status ? "active" : ""} onClick={() => setNoticeFilter(status)}>{status === "unread" ? `未確認${unreadCount ? ` ${unreadCount}` : ""}` : status === "acknowledged" ? "確認済" : "対応済"}</button>)}</div>
-      {notices.length ? notices.map((notice) => <div className="cs-card" key={notice.id}><strong>{notice.message}</strong><p>通知時点の合算倍率 {Number(notice.ratio).toFixed(2)} 倍</p><small>{formatDate(notice.notified_at)}</small><p><button className="cs-inline-link" onClick={() => go("/manage/admin/designated-quantity")}>現在の倍率を見る</button></p>{notice.status !== "resolved" && <div className="cs-pair">{notice.status === "unread" && button("確認済みにする", () => beginNoticeChange(notice.id, "acknowledged"), true)}{button("対応済みにする", () => beginNoticeChange(notice.id, "resolved"))}</div>}</div>) : card("この状態の通知はありません。")}
+      <div className="cs-segment cs-notice-tabs">{(["unread", "acknowledged", "resolved"] as const).map((status) => <button key={status} className={noticeFilter === status ? "active" : ""} onClick={() => setNoticeFilter(status)}>{status === "unread" ? `未確認${unreadCount ? ` ${unreadCount}` : ""}` : status === "acknowledged" ? "確認済み" : "対応済み"}</button>)}</div>
+      {notices.length ? notices.map((notice) => { const state = dqStateFor(Number(notice.ratio), warningRatio); return <div className={`cs-card cs-notice cs-notice-${state}`} key={notice.id}><p className="cs-notice-level"><DqIcon state={state} />{state === "normal" ? "通知" : dqLabel[state]}</p><strong>{notice.message}</strong><p>通知時点の合算倍率 {Number(notice.ratio).toFixed(2)} 倍</p><small>{formatDate(notice.notified_at)}</small><p><button className="cs-inline-link" onClick={() => go("/manage/admin/designated-quantity")}>現在の倍率を見る</button></p>{notice.status !== "resolved" && <div className="cs-pair">{notice.status === "unread" && button("確認済みにする", () => beginNoticeChange(notice.id, "acknowledged"), true)}{button("対応済みにする", () => beginNoticeChange(notice.id, "resolved"))}</div>}</div>; }) : card("この状態の通知はありません。")}
       {data.adminEmailStatus ? <details className="cs-card"><summary>共有アドレスへのメール通知</summary><div>
         <strong>共有アドレスへのメール通知</strong>
         <p>{data.adminEmailStatus.enabled ? "有効" : "無効（送信しません）"}</p>
         <small>差出人：{data.adminEmailStatus.senderEmail || "未設定"} ／ 宛先：{data.adminEmailStatus.recipientEmail || "未設定"}</small>
         <p><small>送信待ち {data.adminEmailStatus.pendingCount} 件 ／ 送信サービス受付済み {data.adminEmailStatus.acceptedCount} 件 ／ 要確認 {data.adminEmailStatus.failedCount} 件</small></p>
-        {data.adminEmailStatus.recentFailures.map((failure) => <p key={failure.notificationId} className="cs-muted">要確認：通知 {failure.notificationId} ／ {failure.errorCode} ／ {formatDate(failure.updatedAt)}</p>)}
+        {data.adminEmailStatus.recentFailures.map((failure) => { const notice = data.notices.find((item) => item.id === failure.notificationId); return <p key={failure.notificationId} className="cs-muted">要確認：{formatDate(failure.updatedAt)}　{notice ? `${formatDate(notice.notified_at)}の通知（合算 ${Number(notice.ratio).toFixed(2)} 倍）` : "通知"}／送信エラー {failure.errorCode}</p>; })}
       </div></details> : null}
       {noticeEditId && <div className="cs-overlay"><div ref={extraModalRef} className="cs-modal" role="dialog" aria-modal="true" aria-label="通知の状態変更"><h2>{noticeNextStatus === "acknowledged" ? "通知を確認済みにする" : "通知を対応済みにする"}</h2><label className="cs-field">実操作者名 <em>必須</em><input value={noticeOperator} onChange={(event) => setNoticeOperator(event.target.value)} maxLength={100} /></label><label className="cs-field">理由 {noticeNextStatus === "resolved" && <em>必須</em>}<input value={noticeReason} onChange={(event) => setNoticeReason(event.target.value)} maxLength={200} /></label>{noticeError && <p className="cs-message" role="alert">{noticeError}</p>}<div className="cs-pair">{button("キャンセル", () => setNoticeEditId(""), true, noticeSaving)}{button("保存", saveNoticeChange, false, noticeSaving)}</div></div></div>}
     </>;
@@ -559,7 +570,7 @@ function ExtraScreens(props: ExtraProps) {
         .map((solvent) => ({ solventId: solvent.id, solventName: solvent.name, amount: 0, designatedQuantity: solvent.designated_quantity!, ratio: 0 })),
     ].sort((a, b) => b.ratio - a.ratio || a.solventName.localeCompare(b.solventName, "ja"));
     return <>{header("指定数量モニター", "/manage/admin")}{ratio == null ? card("倍率を取得できませんでした。") : <>
-      {card(<div className={`cs-dq ${ratio >= 1 ? "cs-dq-exceeded" : ratio >= warning ? "cs-dq-warning" : ""}`}><small>溶媒庫 合算倍率</small><strong>{Number(ratio).toFixed(3)} 倍</strong><span>{ratio >= 1 ? "⚠ 基準超過" : ratio >= warning ? "⚠ 接近" : "基準内"}</span><small>接近の表示基準：{warning}倍（ChemStock独自の早期警告）</small></div>)}
+      {card(<div className={`cs-dq ${ratio >= 1 ? "cs-dq-exceeded" : ratio >= warning ? "cs-dq-warning" : ""}`}><small>溶媒庫 合算倍率</small><strong>{Number(ratio).toFixed(3)} 倍</strong><span><DqIcon state={dqStateFor(ratio, warning)} size={16} />{dqLabel[dqStateFor(ratio, warning)]}</span><small>接近の表示基準：{warning}倍（ChemStock独自の早期警告）</small></div>)}
       {linkRow(`未確認の通知 ${unreadCount}件`, "/manage/admin/notifications", <Bell size={20} />)}
       {preview && <p className="cs-muted">画面確認用データの現在量から集計しています。</p>}
       <h3 className="cs-section-title">溶媒別の内訳</h3>
