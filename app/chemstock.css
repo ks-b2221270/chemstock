@@ -73,6 +73,10 @@
 .cs-notice-exceeded{border-left-color:var(--cs-error)}.cs-notice-exceeded .cs-notice-level{color:var(--cs-error)}
 .cs-notice-warning{border-left-color:var(--cs-warning)}.cs-notice-warning .cs-notice-level{color:var(--cs-warning)}
 .cs-notice-normal .cs-notice-level{color:var(--cs-primary)}
+/* #49 通知・読み込み中 */
+.cs-notice-meta{display:block;font-size:12px;color:var(--cs-muted)}
+.cs-loading-text{margin:0;color:var(--cs-muted);font-size:14px}
+.cs-trend-summary dd.cs-trend-forecast{flex-direction:column;gap:0}.cs-trend-forecast small{font-size:12px;font-weight:400;color:var(--cs-muted)}
 .cs-dq span{display:inline-flex;align-items:center;gap:5px}
 
 /* UI/UX rules (#18): inputs 16px, tap targets 44px, text 12px+, contrast 4.5:1 on mint and white. */
@@ -150,7 +154,3 @@ dl.cs-metrics{margin:0}.cs-metrics dt{font-size:12px;color:var(--cs-muted)}.cs-m
 .cs-target-amount{text-align:right;flex-shrink:0}.cs-target-amount strong{display:block;font-size:15px;font-variant-numeric:tabular-nums}
 .cs-amount-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .cs-field small.cs-unit-note{display:inline;margin:0;font-size:12px;line-height:1.4;color:var(--cs-muted);font-variant-numeric:tabular-nums}.cs-unit-note strong{color:var(--cs-text)}
-/* #49 通知・読み込み中 */
-.cs-notice-meta{display:block;font-size:12px;color:var(--cs-muted)}
-.cs-loading-text{margin:0;color:var(--cs-muted);font-size:14px}
-.cs-trend-summary dd.cs-trend-forecast{flex-direction:column;gap:0}.cs-trend-forecast small{font-size:12px;font-weight:400;color:var(--cs-muted)}
