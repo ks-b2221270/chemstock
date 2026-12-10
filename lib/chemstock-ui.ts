@@ -49,7 +49,16 @@ export const demoData: DataSet = {
   adminEmailStatus: { enabled: false, recipientEmail: null, senderEmail: null, pendingCount: 0, acceptedCount: 0, failedCount: 0, recentFailures: [] },
 };
 
-export const formatAmount = (amount: number) => `${Number(amount.toFixed(2)).toLocaleString("ja-JP")} L`;
+/**
+ * 量の表示（#47）。数量は小数第2位まで保存するので、どの画面でも小数第2位まで出す（例: 2.00 L、1,234.50 L）。
+ * 負の値は「−」（U+2212）で表す。換算係数とグラフの目盛りには使わない。
+ */
+export const formatAmount = (amount: number) => {
+  const rounded = Math.round(amount * 100) / 100;
+  return `${rounded < 0 ? "−" : ""}${Math.abs(rounded).toLocaleString("ja-JP", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} L`;
+};
+/** 入出庫の量。増減がわかるよう符号を付ける（例: +2.00 L、−1.50 L） */
+export const formatSignedAmount = (value: number) => `${Math.round(value * 100) > 0 ? "+" : ""}${formatAmount(value)}`;
 export const formatDate = (value: string) => new Date(value).toLocaleDateString("ja-JP", { year: "numeric", month: "2-digit", day: "2-digit" });
 export const toLitres = (amount: number, unit: string, settings: AppSettings) => amount * (unit === "gal" ? settings.unitGalToL : unit === "斗缶" ? settings.unitTokanToL : 1);
 
