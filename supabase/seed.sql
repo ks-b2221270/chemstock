@@ -102,17 +102,17 @@ begin
   perform pg_temp.seed_movement(lab, '40000000-0000-4000-8000-000000000002', 3, 10, '学生C', '購入分の入庫');
   perform pg_temp.seed_movement(lab, '40000000-0000-4000-8000-000000000002', -2, 7, '学生A', '洗浄');
   perform pg_temp.seed_movement(lab, '40000000-0000-4000-8000-000000000002', -2, 3, '学生B', '洗浄');
-  -- 山田研 アセトン: 下限値（5 L）を下回る（8 → 2.00 L）。取消済みの履歴も 1 件入れる
+  -- 山田研 アセトン: 下限値（5 L）を下回る（8 → 2.00 L）。二重に記録した入庫を取り消した履歴も 1 件入れる
   perform pg_temp.seed_movement(lab, '40000000-0000-4000-8000-000000000003', -1, 35, '学生B', '実験');
   perform pg_temp.seed_movement(lab, '40000000-0000-4000-8000-000000000003', -1, 28, '学生B', '実験');
   perform pg_temp.seed_movement(lab, '40000000-0000-4000-8000-000000000003', -1, 21, '学生A', '実験');
   perform pg_temp.seed_movement(lab, '40000000-0000-4000-8000-000000000003', -1, 14, '学生B', '実験');
   perform pg_temp.seed_movement(lab, '40000000-0000-4000-8000-000000000003', -1, 4, '学生A', '実験');
   perform pg_temp.seed_movement(lab, '40000000-0000-4000-8000-000000000003', -1, 1, '学生B', '実験');
-  perform pg_temp.seed_movement(lab, '40000000-0000-4000-8000-000000000003', -3, 0.5, '学生C', '実験');
+  perform pg_temp.seed_movement(lab, '40000000-0000-4000-8000-000000000003', 3, 0.5, '学生C', '購入分の入庫');
   select id into v_log from public.inventory_logs
-   where inventory_id = '40000000-0000-4000-8000-000000000003' and change_amount = -3;
-  perform pg_temp.seed_command(lab, 'cancel', v_log, jsonb_build_object('operatorName', '学生C', 'reason', '数量の入力ミス'));
+   where inventory_id = '40000000-0000-4000-8000-000000000003' and change_amount = 3;
+  perform pg_temp.seed_command(lab, 'cancel', v_log, jsonb_build_object('operatorName', '学生C', 'reason', '同じ入庫を二重に記録した'));
   -- トルエン（山田研）は履歴なし → 予測なしの表示を確認できる
   -- 鈴木研 メタノール（25 → 21.00 L）
   perform pg_temp.seed_movement(admin, '40000000-0000-4000-8000-000000000005', -2, 20, '鈴木研 学生', '抽出');
