@@ -150,3 +150,17 @@ dl.cs-metrics{margin:0}.cs-metrics dt{font-size:12px;color:var(--cs-muted)}.cs-m
 .cs-target-amount{text-align:right;flex-shrink:0}.cs-target-amount strong{display:block;font-size:15px;font-variant-numeric:tabular-nums}
 .cs-amount-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .cs-field small.cs-unit-note{display:inline;margin:0;font-size:12px;line-height:1.4;color:var(--cs-muted);font-variant-numeric:tabular-nums}.cs-unit-note strong{color:var(--cs-text)}
+/* #48 在庫一覧・在庫詳細・溶媒マスタを詰める */
+.cs-stock-list>li+li{border-top:1px solid var(--cs-divider)}
+.cs-stock-link{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 0;color:inherit;text-decoration:none}
+.cs-stock-link .cs-row-body{flex:1;min-width:0;gap:2px}.cs-stock-link .cs-row-amount{font-size:14px}
+.cs-detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.cs-detail-head h2{font-size:20px;margin:0}.cs-detail-head small{display:block}
+.cs-detail-amount{text-align:right;flex-shrink:0}.cs-detail-amount .cs-big-amount{font-size:28px;margin:0;line-height:1.2;font-variant-numeric:tabular-nums}
+.cs-detail-card .cs-detail-status{justify-content:flex-start;margin-top:8px}
+.cs-detail-card .cs-threshold{margin-top:12px;padding-top:8px}
+.cs-detail-graph{display:inline-flex;align-items:center;min-height:44px}
+.cs-detail-props{border-top:1px solid var(--cs-divider)}.cs-detail-props summary{min-height:44px;display:flex;align-items:center;font-size:13px;font-weight:700;cursor:pointer}
+.cs-detail-props .cs-properties{margin-top:0;text-align:center}
+.cs-master-dq{text-align:right;font-size:14px;font-variant-numeric:tabular-nums;flex-shrink:0}.cs-master-dq small{display:block;font-size:12px;color:var(--cs-muted)}
+
