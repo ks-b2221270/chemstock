@@ -37,6 +37,13 @@ npm run dev
 
 `supabase/setup.sql` は旧デモ向けであり、上記の基礎マイグレーションを適用するDBへ投入しません。詳細は [supabase/README.md](supabase/README.md) を参照してください。
 
+## リポジトリに置くもの
+
+- アプリのコード・マイグレーション・検証スクリプトと、`docs/` の設計文書を置く。
+- 発表資料（pptx・スライド画像）や調査の中間ファイルは置かない（`/outputs/` は `.gitignore` 済み）。チームの共有ドライブに置く。
+- ドメイン知識のスキルの正は `.claude/skills/chemstock-domain-knowledge/`。`.agents/skills/` の同名スキルは、そこを指す案内だけにしている。スキル評価の作業用出力（`*-workspace/`）は追跡しない。
+- `docs/` の Office 文書は、チームの元の要件書（`DXプロジェクト_要件定義_非機能要件.docx`・`DXプロジェクト_機能要件一覧.xlsx`）だけを置く。
+
 ## 検証（CI と同じ内容）
 
 `dxproject-2026`・`main` への PR と `dxproject-2026` への push で、GitHub Actions（`.github/workflows/ci.yml`）が次の 2 つのジョブを実行します（#53）。
