@@ -1,0 +1,58 @@
+# PR ごとに lint・型チェック・単体テスト・build と、DB・Node の検証スクリプトを実行する（#53）。
+# 手元で同じ検証を流す方法は README.md の「検証（CI と同じ内容）」を参照。
+name: CI
+
+on:
+  pull_request:
+    branches: [dxproject-2026, main]
+  push:
+    branches: [dxproject-2026]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: lint・型チェック・単体テスト・build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+        env:
+          # build は接続先を使わないが、値の存在を前提にするコードがあるため、ダミーの公開値を渡す（秘密情報ではない）
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-publishable-key
+
+  verify:
+    name: DB・Node の検証スクリプト
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - name: PostgreSQL のコマンドの場所を設定する
+        # 検証スクリプトは initdb で一時的な DB を作る。ランナーに入っている PostgreSQL の bin を使う
+        run: echo "PG_BIN_DIR=$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)" >> "$GITHUB_ENV"
+      - run: npm run verify:db
+      - run: npm run verify:node

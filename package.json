@@ -5,6 +5,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"tests/**/*.test.mjs\"",
+    "verify:db": "python3 -E scripts/verify_core_schema.py && python3 -E scripts/verify_inventory_commands.py && python3 -E scripts/verify_legacy_migration.py",
+    "verify:node": "node scripts/verify_account_login.mjs && node scripts/verify_account_login_sdk.mjs && node scripts/verify_account_login_action.mjs && node --test scripts/verify_email_worker.mjs scripts/verify_google_mail_script.mjs",
     "test-accounts:create": "node scripts/create_test_accounts.mjs"
   },
   "dependencies": {

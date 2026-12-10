@@ -9,7 +9,7 @@ import { useChemstock } from "@/components/chemstock-provider";
 import { useFieldErrors, type FieldErrors } from "@/components/use-field-errors";
 import { useDialog } from "@/components/use-dialog";
 import { StockTrend } from "@/components/stock-trend";
-import { AppSettings, DataSet, DemoAudit, Forecast, formatAmount, formatDate, formatRatio, formatSignedAmount, movementAmount, previewDesignatedQuantity, previewForecast, previewLinkEnabled, Role, Stock, StockLog } from "@/lib/chemstock-ui";
+import { AppSettings, DataSet, DemoAudit, Forecast, formatAmount, formatDate, formatRatio, formatSignedAmount, isThresholdInput, movementAmount, previewDesignatedQuantity, previewForecast, previewLinkEnabled, Role, Stock, StockLog } from "@/lib/chemstock-ui";
 import "@/app/chemstock.css";
 
 type Draft = { roomId: string; solventId: string; amount: string; unit: string; type: "" | "add" | "use"; operator: string; purpose: string; occurredAt: string };
@@ -217,7 +217,7 @@ export function ChemstockApp() {
     occurredAt: occurredError(draft.occurredAt, currentStock?.opened_at),
   });
   const reasonLabel = modal === "cancel" ? "取消理由" : modal === "threshold" ? "変更理由" : "停止理由";
-  const thresholdValid = threshold.trim() === "" || (/^\d+(\.\d{1,2})?$/.test(threshold.trim()) && Number(threshold) >= 0);
+  const thresholdValid = isThresholdInput(threshold);
   const modalCheck = modalForm.bind({
     threshold: modal === "threshold" && !thresholdValid ? "0以上・小数第2位までの数値を入力するか、空欄にして解除してください。" : undefined,
     operator: !operator.trim() ? "実操作者名を入力してください。" : undefined,

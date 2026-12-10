@@ -88,6 +88,8 @@ export function previewDesignatedQuantity(data: Pick<DataSet, "solvents" | "stoc
   return { totalRatio: breakdown.reduce((total, item) => total + item.ratio, 0), breakdown, unconfiguredSolvents };
 }
 
+/** 下限値の入力。空欄（解除）か、0以上・小数第2位までの数値なら正しい */
+export const isThresholdInput = (value: string) => value.trim() === "" || /^\d+(\.\d{1,2})?$/.test(value.trim());
 export function movementAmount(value: string, unit: string, settings: AppSettings): number | null {
   if (!/^(?:\d+)(?:\.\d{1,4})?$/.test(value)) return null;
   const amount = Number(value);
