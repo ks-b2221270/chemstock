@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import os
 import runpy
 import shutil
 import socket
@@ -47,8 +48,8 @@ def find_bin(name: str) -> str:
     return runpy.run_path(str(ROOT / "scripts/verify_core_schema.py"))["find_bin"](name)
 
 
-def run(command: list[str], cwd: Path | None = None) -> str:
-    completed = subprocess.run(command, capture_output=True, text=True, check=False, cwd=cwd)
+def run(command: list[str], cwd: Path | None = None, env: dict[str, str] | None = None) -> str:
+    completed = subprocess.run(command, capture_output=True, text=True, check=False, cwd=cwd, env=env)
     if completed.returncode:
         raise RuntimeError(f"{' '.join(command[:3])} failed: {completed.stderr.strip()}")
     return completed.stdout
@@ -75,11 +76,17 @@ def generate() -> str:
             run(base + ["-c", SUPABASE_STUBS])
             for migration in sorted((ROOT / "supabase/migrations").glob("*.sql")):
                 run(base + ["-f", str(migration)])
+            # 一時 DB は TLS を使わない。CLI が TLS を試した警告を標準出力に混ぜないよう、最初から無効にする
             types = run([supabase, "gen", "types", "typescript", "--schema", "public",
-                         f"--remote=postgresql://postgres@127.0.0.1:{port}/postgres"], cwd=work)
+                         f"--remote=postgresql://postgres@127.0.0.1:{port}/postgres?sslmode=disable"],
+                        cwd=work, env={**os.environ, "PGSSLMODE": "disable"})
         finally:
             subprocess.run([pg_ctl, "-D", str(data), "-m", "fast", "stop"], capture_output=True, check=False)
-    return HEADER + types.rstrip() + "\n"
+    # CLI の案内などが型定義の前に出ても、ファイルに入れない
+    start = types.find("export type Json")
+    if start < 0:
+        raise RuntimeError("supabase gen types returned no type definitions")
+    return HEADER + types[start:].rstrip() + "\n"
 
 
 def main() -> int:
