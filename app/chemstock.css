@@ -48,6 +48,10 @@
 .cs-field-hint{display:block;margin-top:6px;font-size:12px;font-weight:400;color:#4f6057}
 .cs-segment button+button{border-left:1px solid #a6bbb0}
 
+/* Terms and destructive dialogs (#19): irreversible actions use the error color; the amount change reads first. */
+.cs-button.cs-danger{background:#b24032;border-color:#b24032}.cs-button.cs-danger:hover{background:#8f3328;border-color:#8f3328}
+.cs-cancel-change{font-size:15px;font-weight:600;color:#263a31;font-variant-numeric:tabular-nums;margin:4px 0 12px}
+
 /* Designated quantity status for admins: home row, notice severity, monitor icon (#17). */
 .cs-dq-status{padding:0;border-left-width:4px}.cs-dq-status-row{display:flex;align-items:center;gap:11px;min-height:56px;padding:12px 14px;color:#263a31}.cs-dq-status-row .cs-row-body small{font-size:12px;color:#4f6057}
 .cs-dq-status-notice{border-top:1px solid #e1eae5;min-height:48px}
