@@ -64,3 +64,14 @@ export function movementAmount(value: string, unit: string, settings: AppSetting
   const rounded = Math.round((litres + Number.EPSILON) * 100) / 100;
   return rounded > 0 && rounded < 100000000 ? rounded : null;
 }
+
+// 画面で共通に使う判定と書式（#75 で components/chemstock-app.tsx から移した）
+export type DqState = "normal" | "warning" | "exceeded";
+export const dqStateFor = (ratio: number, warning: number): DqState => ratio >= 1 ? "exceeded" : ratio >= warning ? "warning" : "normal";
+export const dqLabel: Record<DqState, string> = { normal: "基準内", warning: "接近", exceeded: "基準超過" };
+export const ADMIN_ROLES: Role[] = ["solvent_room_admin", "global_admin"];
+export const isLowStock = (stock: Stock) => stock.low_stock_threshold != null && stock.amount <= stock.low_stock_threshold;
+export const forecastLabel = (value: string) => `${new Date(value).toLocaleDateString("ja-JP", { year: "numeric", month: "numeric", day: "numeric" })}頃に下限到達の見込み`;
+export const localDateTime = (value: string | Date) => new Date(value).toLocaleString("ja-JP", { year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+/** 履歴の日時。今年なら年を省く */
+export const logTime = (value: string) => { const date = new Date(value); return date.toLocaleString("ja-JP", { ...(date.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}), month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }); };

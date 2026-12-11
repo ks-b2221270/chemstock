@@ -1,0 +1,3 @@
+/** 確認ダイアログの「変更前 → 変更後」の一覧 */
+export type ChangeRow = { label: string; before?: string; after: string };
+export const ChangeList = ({ rows }: { rows: ChangeRow[] }) => <dl className="cs-change-list">{rows.map((row) => <div key={row.label}><dt>{row.label}</dt><dd>{row.before === undefined ? <strong>{row.after}</strong> : row.before === row.after ? <>{row.after}<small>変更なし</small></> : <><span>{row.before}</span><span className="sr-only">から</span><span className="cs-change-to"><span aria-hidden="true">→</span><strong>{row.after}</strong></span><span className="sr-only">に変更</span></>}</dd></div>)}</dl>;
