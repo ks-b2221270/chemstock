@@ -30,6 +30,8 @@ async function login(page: Page, role: Role) {
 }
 
 async function shot(page: Page, name: string) {
+  // next dev の開発モード表示（左下の丸）は本番に出ず、下部タブに重なるので撮影時だけ隠す
+  await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
   await page.screenshot({ path: `test-results/screens/${name}.png`, fullPage: true });
 }
 
