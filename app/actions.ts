@@ -21,7 +21,7 @@ export async function signInAction(prevState: unknown, formData: FormData) {
         return { error: "ログインできませんでした。IDとパスワードを確認してください。" };
     }
 
-    return redirect("/protected");
+    return redirect("/home");
 }
 
 export async function signOutAction() {

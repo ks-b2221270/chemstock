@@ -93,7 +93,7 @@ for (const form of [
 const accountLogin = loadAction();
 await assert.rejects(accountLogin.signInAction(null, loginForm("  Sample_lab  ", " synthetic password ")), (error) => error === accountLogin.redirectSignal);
 assert.deepEqual(accountLogin.calls.signIn, [["Sample_lab", " synthetic password "]]);
-assert.deepEqual(accountLogin.calls.redirect, ["/protected"]);
+assert.deepEqual(accountLogin.calls.redirect, ["/home"]);
 assert.equal(accountLogin.calls.createClient, 0, "only the verified account helper may create a login session");
 
 const deniedLogin = loadAction({ signIn: async () => false });
