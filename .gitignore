@@ -56,3 +56,7 @@ __pycache__/
 # スキル評価（skill-creator）の作業用出力
 /.claude/skills/*-workspace/
 /.agents/skills/*-workspace/
+
+# Playwright の E2E テストの出力（#57）
+/test-results/
+/playwright-report/
