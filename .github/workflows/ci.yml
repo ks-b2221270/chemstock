@@ -40,8 +40,8 @@ jobs:
   verify:
     name: DB・Node の検証スクリプト
     runs-on: ubuntu-latest
-    # ローカル Supabase のイメージ取得に数分かかる
-    timeout-minutes: 25
+    # ローカル Supabase のイメージ取得と E2E に数分かかる
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -67,3 +67,17 @@ jobs:
         run: npm run db:local:start
       - name: シードの 3 ロールでログインし、在庫の 5 操作を Auth・Data API 経由で確かめる
         run: npm run verify:local
+      - name: シード直後の状態に戻す
+        run: npm run db:local:reset
+      - name: E2E 用のブラウザーを入れる
+        run: npx playwright install --with-deps chromium
+      - name: シードの DB に画面からログインし、在庫の 5 操作と 3 ロールの表示を確かめる（E2E）
+        run: npm run e2e
+      - name: E2E のスクリーンショットと失敗時のトレースを保存する
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14
