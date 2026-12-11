@@ -1,0 +1,3 @@
+/* 画面比較（#74）で隠すもの: 撮るたびに変わる最終更新の時刻と、本番に出ない next dev の開発モード表示 */
+nextjs-portal { display: none !important; }
+.cs-sync { visibility: hidden !important; }
