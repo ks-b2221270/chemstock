@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { JsonPayload } from "@/lib/database";
 import { readAllInventoryLogs } from "@/lib/supabase/inventory-logs";
-import { AdminEmailStatus, AdminManagement, AdminOverview, AppSettings, DataSet, demoData, Forecast, fromRpcJson, previewLinkEnabled, Role, toRole } from "@/lib/chemstock-ui";
+import { AdminEmailStatus, AdminManagement, AdminOverview, AppSettings, DataSet, Forecast, fromRpcJson, toRole } from "@/lib/chemstock-ui";
 
 type ChemstockContextValue = {
   data: DataSet | null;
@@ -13,20 +13,15 @@ type ChemstockContextValue = {
   error: string;
   lastSyncedAt: string | null;
   refresh: () => void;
-  preview: boolean;
   selectedRoomId: string;
   selectRoom: (id: string) => void;
-  mutateDemo: (change: (data: DataSet) => DataSet) => void;
   runCommand: (operation: "movement" | "cancel" | "correct" | "threshold" | "deactivate", targetId: string, payload: JsonPayload) => Promise<void>;
   runNotificationCommand: (notificationId: string, payload: { status: "acknowledged" | "resolved"; operatorName: string; reason: string | null }) => Promise<void>;
   runActivateRoomSolvent: (roomId: string, solventId: string, operatorName: string, reason: string) => Promise<void>;
   runAdminManagementCommand: (operation: "create_solvent" | "update_designated" | "update_setting", targetId: string | null, payload: JsonPayload) => Promise<void>;
-  setPreviewRole: (role: Role) => void;
-  href: (path: string) => string;
 };
 
 const ChemstockContext = createContext<ChemstockContextValue | null>(null);
-const DEMO_KEY = "chemstock-screen-preview-v2";
 const PENDING_KEY = "chemstock-pending-commands-v1";
 
 function pendingKeyFor(signature: string) {
@@ -49,9 +44,7 @@ function clearPendingKey(signature: string) {
 export function ChemstockProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const preview = pathname.startsWith("/preview");
   const outsideDashboard = pathname === "/" || pathname.startsWith("/auth");
-  const fetchRoute = preview ? "/preview" : pathname;
   const [data, setData] = useState<DataSet | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -62,7 +55,7 @@ export function ChemstockProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => { dataRef.current = data; }, [data]);
   useEffect(() => {
-    if (preview || outsideDashboard) return;
+    if (outsideDashboard) return;
     const onFocus = () => setReloadVersion((version) => version + 1);
     const onVisibility = () => { if (document.visibilityState === "visible") onFocus(); };
     window.addEventListener("focus", onFocus);
@@ -71,32 +64,17 @@ export function ChemstockProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [preview, outsideDashboard]);
+  }, [outsideDashboard]);
 
   const refresh = useCallback(() => setReloadVersion((version) => version + 1), []);
 
   useEffect(() => {
-    if (preview) {
-      try {
-        const saved = localStorage.getItem(DEMO_KEY);
-        const stored = saved ? JSON.parse(saved) as DataSet : demoData;
-        const next = { ...stored, audits: Array.isArray(stored.audits) ? stored.audits : [], settings: stored.settings || demoData.settings, forecasts: Array.isArray(stored.forecasts) ? stored.forecasts : [] };
-        setData(next);
-        setSelectedRoomId(next.account.room_id || next.rooms[0]?.id || "");
-      } catch {
-        setData(demoData);
-        setSelectedRoomId(demoData.account.room_id || "");
-      }
-      setError("");
-      setLoading(false);
-      return;
-    }
     if (outsideDashboard) return;
     let cancelled = false;
     async function fetchData() {
       if (!dataRef.current) setLoading(true);
       if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
-        setError(previewLinkEnabled ? "Supabase の接続設定がありません。画面確認は /preview から行えます。" : "Supabase の接続設定がありません。");
+        setError("Supabase の接続設定がありません。");
         setData(null);
         setLoading(false);
         return;
@@ -145,7 +123,6 @@ export function ChemstockProvider({ children }: { children: React.ReactNode }) {
           solvents: (solvents.data || []).map((solvent) => ({ ...solvent, designated_quantity: adminManagement?.solvents.find((item) => item.id === solvent.id)?.designatedQuantity ?? null })),
           stocks: (stocks.data || []).map((stock) => ({ ...stock, amount: Number(stock.amount), opening_amount: Number(stock.opening_amount), low_stock_threshold: stock.low_stock_threshold == null ? null : Number(stock.low_stock_threshold) })),
           logs,
-          audits: [],
           notices: adminOverview?.notifications || [],
           settings: { unitGalToL: Number(settings.unitGalToL), unitTokanToL: Number(settings.unitTokanToL), forecastWindowDays: Number(settings.forecastWindowDays) },
           forecasts: fromRpcJson<Forecast[] | null>(forecastsResult.data) || [],
@@ -166,19 +143,9 @@ export function ChemstockProvider({ children }: { children: React.ReactNode }) {
     }
     fetchData();
     return () => { cancelled = true; };
-  }, [preview, router, outsideDashboard, fetchRoute, reloadVersion]);
-
-  useEffect(() => {
-    if (preview && data) localStorage.setItem(DEMO_KEY, JSON.stringify(data));
-  }, [preview, data]);
-
-  const mutateDemo = useCallback((change: (data: DataSet) => DataSet) => {
-    if (!preview) return;
-    setData((current) => current ? change(current) : current);
-  }, [preview]);
+  }, [router, outsideDashboard, pathname, reloadVersion]);
 
   const runCommand = useCallback(async (operation: "movement" | "cancel" | "correct" | "threshold" | "deactivate", targetId: string, payload: JsonPayload) => {
-    if (preview) throw new Error("画面確認用データにはDBのCommandを実行できません。");
     const signature = JSON.stringify([dataRef.current?.account.id, operation, targetId, payload]);
     const key = pendingKeyFor(signature);
     const client = createClient();
@@ -202,10 +169,9 @@ export function ChemstockProvider({ children }: { children: React.ReactNode }) {
     }
     clearPendingKey(signature);
     setReloadVersion((version) => version + 1);
-  }, [preview]);
+  }, []);
 
   const runNotificationCommand = useCallback(async (notificationId: string, payload: { status: "acknowledged" | "resolved"; operatorName: string; reason: string | null }) => {
-    if (preview) throw new Error("画面確認用データにはDBのCommandを実行できません。");
     const signature = JSON.stringify([dataRef.current?.account.id, "notification_status", notificationId, payload]);
     const key = pendingKeyFor(signature);
     const client = createClient();
@@ -224,10 +190,9 @@ export function ChemstockProvider({ children }: { children: React.ReactNode }) {
     }
     clearPendingKey(signature);
     setReloadVersion((version) => version + 1);
-  }, [preview]);
+  }, []);
 
   const runActivateRoomSolvent = useCallback(async (roomId: string, solventId: string, operatorName: string, reason: string) => {
-    if (preview) throw new Error("画面確認用データにはDBのCommandを実行できません。");
     const signature = JSON.stringify([dataRef.current?.account.id, "activate_room_solvent", roomId, solventId, operatorName, reason]);
     const key = pendingKeyFor(signature);
     const { error } = await createClient().rpc("activate_room_solvent", { p_room_id: roomId, p_solvent_id: solventId, p_operator_name: operatorName, p_reason: reason, p_idempotency_key: key });
@@ -242,10 +207,9 @@ export function ChemstockProvider({ children }: { children: React.ReactNode }) {
     }
     clearPendingKey(signature);
     setReloadVersion((version) => version + 1);
-  }, [preview]);
+  }, []);
 
   const runAdminManagementCommand = useCallback(async (operation: "create_solvent" | "update_designated" | "update_setting", targetId: string | null, payload: JsonPayload) => {
-    if (preview) throw new Error("画面確認用データにはDBのCommandを実行できません。");
     const signature = JSON.stringify([dataRef.current?.account.id, operation, targetId, payload]);
     const key = pendingKeyFor(signature);
     const { error } = await createClient().rpc("admin_management_command", { p_operation: operation, p_target_id: targetId, p_payload: payload, p_idempotency_key: key });
@@ -264,19 +228,14 @@ export function ChemstockProvider({ children }: { children: React.ReactNode }) {
     }
     clearPendingKey(signature);
     setReloadVersion((version) => version + 1);
-  }, [preview]);
+  }, []);
 
   const selectRoom = useCallback((id: string) => {
     setSelectedRoomId(id);
     sessionStorage.removeItem("chemstock-adjust-draft");
   }, []);
 
-  const setPreviewRole = useCallback((role: Role) => {
-    mutateDemo((current) => ({ ...current, account: { ...current.account, role, room_id: role === "global_admin" ? null : "room-yamada" } }));
-    setSelectedRoomId("room-yamada");
-  }, [mutateDemo]);
-
-  const value = useMemo(() => ({ data, loading, error, lastSyncedAt, refresh, preview, selectedRoomId, selectRoom, mutateDemo, runCommand, runNotificationCommand, runActivateRoomSolvent, runAdminManagementCommand, setPreviewRole, href: (path: string) => preview ? `/preview${path === "/protected" ? "" : path}` : path }), [data, loading, error, lastSyncedAt, refresh, preview, selectedRoomId, selectRoom, mutateDemo, runCommand, runNotificationCommand, runActivateRoomSolvent, runAdminManagementCommand, setPreviewRole]);
+  const value = useMemo(() => ({ data, loading, error, lastSyncedAt, refresh, selectedRoomId, selectRoom, runCommand, runNotificationCommand, runActivateRoomSolvent, runAdminManagementCommand }), [data, loading, error, lastSyncedAt, refresh, selectedRoomId, selectRoom, runCommand, runNotificationCommand, runActivateRoomSolvent, runAdminManagementCommand]);
   return <ChemstockContext.Provider value={value}>{children}</ChemstockContext.Provider>;
 }
 

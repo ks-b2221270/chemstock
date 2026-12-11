@@ -4,7 +4,7 @@ Closes #
 <!-- 何を変えたか。Issue の範囲から外れたことをしていれば理由も -->
 
 ## 検証
-<!-- 実行したコマンドと結果。UI 変更なら /preview で確認したロールと画面幅 -->
+<!-- 実行したコマンドと結果。UI 変更ならローカル Supabase のシードでログインして確認したロールと画面幅 -->
 - [ ] `npm run lint`
 - [ ] `npm run build`
 - [ ] `python3 scripts/verify.py ...`（該当する場合）

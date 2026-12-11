@@ -40,7 +40,8 @@ jobs:
   verify:
     name: DB・Node の検証スクリプト
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # ローカル Supabase のイメージ取得に数分かかる
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -62,3 +63,7 @@ jobs:
       - name: 生成した DB の型定義がマイグレーションと一致するか確かめる
         run: npm run db:types:check
       - run: npm run verify:node
+      - name: ローカル Supabase をシード付きで起動する（#57）
+        run: npm run db:local:start
+      - name: シードの 3 ロールでログインし、在庫の 5 操作を Auth・Data API 経由で確かめる
+        run: npm run verify:local
