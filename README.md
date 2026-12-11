@@ -24,6 +24,7 @@ npm run dev:local        # ローカル Supabase の接続先と鍵を環境変�
 - 操作してデータが変わったら `npm run db:local:reset` でシード直後の状態に戻せます。使い終わったら `npm run db:local:stop` で止めます。
 - `npm run verify:local` は、3 ロールのログインと在庫の 5 操作（記録・取消・訂正・下限値変更・利用停止）を Auth・Data API 経由で確かめます。データを書き換えるので、終わったら `db:local:reset` を実行します。CI でも同じ検証を流しています。
 - `npm run e2e` は、ブラウザー（Playwright・幅 375px）でシードの DB に実際にログインし、在庫の 5 操作を画面から実行して、在庫・履歴・監査ログが更新されることを確かめます。3 ロールの表示も見ます。事前に `db:local:reset` でシード直後の状態にしてください。初回は `npx playwright install chromium` でブラウザーを入れます。スクリーンショットは `test-results/screens/` に出ます。CI でも同じテストを流し、スクリーンショットを成果物（e2e-results）として保存しています。
+- `npm run e2e:screens` は、3 ロールで全画面を幅 375px で撮り、基準の画像と比べます（読み取りだけ）。PR の CI では、ベースブランチのアプリで基準を撮って PR のアプリと比べ、差があると失敗します（ジョブ「画面の比較（375px）」）。差が出た画面の比較画像は成果物 `screens-compare` に残ります。手元で比べるときは、変更前に `npm run e2e:screens -- --update-snapshots=all` で基準を撮り（`test-results/screens-baseline/` に保存）、変更後に `npm run e2e:screens` を実行します。
 - `dev:local` は `.env*` ファイルを読み書きしません。`supabase status` の値を `next dev` の環境変数として渡すだけです（Next.js は設定済みの環境変数を `.env.local` で上書きしません）。
 - シードのアカウントとパスワードはローカル専用です。共有の開発プロジェクトや本番にはシードを流しません（`supabase db push` は既定でシードを含めません）。
 

@@ -81,3 +81,49 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
           retention-days: 14
+
+  screens:
+    name: 画面の比較（375px）
+    # ベースブランチのアプリで全画面の基準を撮り、PR のアプリと比べる（#74）。画面の分割（#58）の安全網
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BASE_REF: ${{ github.base_ref || 'dxproject-2026' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - name: ローカル Supabase をシード付きで起動する
+        run: npm run db:local:start
+      - name: E2E 用のブラウザーを入れる
+        run: npx playwright install --with-deps chromium
+      - name: ベースブランチのアプリを別の作業ツリーに用意する
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          git worktree add "$RUNNER_TEMP/base" FETCH_HEAD
+          npm ci --prefix "$RUNNER_TEMP/base"
+      - name: ベースのアプリで全画面の基準を撮る
+        run: npx playwright test --project=screens --update-snapshots=all
+        env:
+          E2E_APP_DIR: ${{ runner.temp }}/base
+          SCREENS_DIR: ${{ runner.temp }}/screens-baseline
+      - name: PR のアプリで撮って基準と比べる
+        run: npx playwright test --project=screens
+        env:
+          SCREENS_DIR: ${{ runner.temp }}/screens-baseline
+      - name: 基準の画像と、差が出た画面の比較画像を保存する
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens-compare
+          path: |
+            ${{ runner.temp }}/screens-baseline/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
