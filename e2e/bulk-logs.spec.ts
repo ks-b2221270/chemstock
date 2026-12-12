@@ -30,17 +30,30 @@ async function login(page: Page, role: Role) {
   await page.waitForLoadState("networkidle");
 }
 
-/** inventory_logs から返ってきた行の数を数える */
+/**
+ * inventory_logs から返ってきた行の数を、リクエストの URL ごとに数える。
+ * next dev では React の StrictMode が effect を 2 回実行し、同じ URL へのリクエストが 2 回出る（本番のビルドでは出ない）。
+ * そのため、同じ URL は 1 回として数えた行数（unique）で判定し、そのままの合計（raw）も記録する。
+ */
 function countLogRows(page: Page) {
-  const counter = { rows: 0, requests: 0 };
+  const rowsByUrl = new Map<string, number[]>();
   page.on("response", async (response) => {
     if (!new URL(response.url()).pathname.startsWith("/rest/v1/inventory_logs")) return;
-    counter.requests += 1;
     const body = await response.json().catch(() => null);
-    if (Array.isArray(body)) counter.rows += body.length;
-    else if (body && typeof body === "object") counter.rows += 1;
+    const rows = Array.isArray(body) ? body.length : body && typeof body === "object" ? 1 : 0;
+    rowsByUrl.set(response.url(), [...(rowsByUrl.get(response.url()) ?? []), rows]);
   });
-  return counter;
+  return {
+    reset: () => rowsByUrl.clear(),
+    summary: () => {
+      const all = [...rowsByUrl.values()];
+      return {
+        unique: all.reduce((sum, rows) => sum + Math.max(...rows), 0),
+        raw: all.flat().reduce((sum, rows) => sum + rows, 0),
+        requests: all.flat().length,
+      };
+    },
+  };
 }
 
 test("DB に履歴が 1 万件以上入っている", async () => {
@@ -56,10 +69,9 @@ for (const role of ["lab", "global_admin"] as const) {
   test(`主要な画面を移っても、読み込む履歴は 1 画面 ${MAX_LOGS_PER_SCREEN} 件以内（${role}）`, async ({ page }) => {
     await login(page, role);
     const counter = countLogRows(page);
-    const results: { screen: string; rows: number; requests: number }[] = [];
+    const results: { screen: string; unique: number; raw: number; requests: number }[] = [];
     for (const screen of SCREENS.filter((item) => !item.admin || role !== "lab")) {
-      counter.rows = 0;
-      counter.requests = 0;
+      counter.reset();
       await page.goto(screen.path);
       await expect(page.locator(".cs-tabbar")).toBeVisible();
       await page.waitForLoadState("networkidle");
@@ -68,9 +80,9 @@ for (const role of ["lab", "global_admin"] as const) {
         // 1 万件を読まずに、件数だけを数えて表示している
         await expect(page.getByRole("button", { name: /すべて見る（\d{4,}件）/ })).toBeVisible();
       }
-      results.push({ screen: screen.name, rows: counter.rows, requests: counter.requests });
+      results.push({ screen: screen.name, ...counter.summary() });
     }
-    console.log(`[${role}] 画面ごとに読み込んだ履歴の行数\n${results.map((item) => `  ${item.screen}: ${item.rows} 行（${item.requests} リクエスト）`).join("\n")}`);
-    for (const item of results) expect.soft(item.rows, `${role} / ${item.screen}`).toBeLessThanOrEqual(MAX_LOGS_PER_SCREEN);
+    console.log(`[${role}] 画面ごとに読み込んだ履歴の行数\n${results.map((item) => `  ${item.screen}: ${item.unique} 行（重複を含む合計 ${item.raw} 行・${item.requests} リクエスト）`).join("\n")}`);
+    for (const item of results) expect.soft(item.unique, `${role} / ${item.screen}`).toBeLessThanOrEqual(MAX_LOGS_PER_SCREEN);
   });
 }
