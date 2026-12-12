@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, CalendarClock } from "lucide-react";
 import { LogRow } from "@/components/chemstock/log-row";
 import { ActionButton, Card, ScreenHeader } from "@/components/chemstock/screen-parts";
-import { GRAPH_SOLVENT_KEY, startDraft } from "@/components/chemstock/session-state";
+import { useDraft } from "@/components/chemstock/draft-context";
+import { GRAPH_SOLVENT_KEY } from "@/components/chemstock/session-state";
 import { ThresholdDialog } from "@/components/chemstock/threshold-dialog";
 import { useScope } from "@/components/chemstock/use-scope";
 import { forecastLabel, formatAmount, isLowStock } from "@/lib/chemstock-ui";
@@ -15,6 +16,7 @@ import { forecastLabel, formatAmount, isLowStock } from "@/lib/chemstock-ui";
 export function InventoryDetailScreen({ id, from }: { id: string; from?: string }) {
   const router = useRouter();
   const { ctx, data, selectedRoomId, stockFor, solventFor } = useScope();
+  const { startDraft } = useDraft();
   const [thresholdOpen, setThresholdOpen] = useState(false);
   const detail = stockFor(id);
   const solvent = solventFor(detail);

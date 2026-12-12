@@ -3,27 +3,19 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, BarChart3, Bell, CalendarClock, Check, ChevronRight, History, FlaskConical, LogOut, Minus, Plus, Search, Shield, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, BarChart3, Bell, CalendarClock, ChevronRight, FlaskConical, LogOut, Plus, Search, Shield, SlidersHorizontal } from "lucide-react";
 import { signOutAction } from "@/app/actions";
 import { useChemstock } from "@/components/chemstock-provider";
 import { useFieldErrors, type FieldErrors } from "@/components/use-field-errors";
 import { useDialog } from "@/components/use-dialog";
 import { StockTrend } from "@/components/stock-trend";
-import { ADMIN_ROLES, DataSet, dqLabel, dqStateFor, Forecast, formatAmount, formatDate, formatRatio, formatSignedAmount, isLowStock, localDateTime, movementAmount, Role, Stock, StockLog } from "@/lib/chemstock-ui";
-import { AmountInput } from "@/components/chemstock/amount-input";
+import { ADMIN_ROLES, DataSet, dqLabel, dqStateFor, Forecast, formatAmount, formatDate, formatRatio, localDateTime, Role, Stock, StockLog } from "@/lib/chemstock-ui";
 import { ChangeList } from "@/components/chemstock/change-list";
 import { DqIcon } from "@/components/chemstock/dq-icon";
 import { ActionButton, Card, LinkRow, ScreenHeader } from "@/components/chemstock/screen-parts";
-import { RoomPicker } from "@/components/chemstock/room-picker";
-import { DRAFT_KEY, emptyDraft, GRAPH_SOLVENT_KEY, type Draft } from "@/components/chemstock/session-state";
+import { DRAFT_KEY, GRAPH_SOLVENT_KEY } from "@/components/chemstock/session-state";
 import type { JsonPayload } from "@/lib/database";
 import "@/app/chemstock.css";
-
-type MovementResult = { roomName: string; solventName: string; type: "add" | "use"; change: number; after: number };
-const RESULT_KEY = "chemstock-last-movement";
-const typeLabel = (type: Draft["type"]) => type === "add" ? "入庫" : type === "use" ? "使用" : "未選択";
-
-
 
 // 戻るリンクに書く行き先の画面名
 // ホームのお知らせに出す予測の範囲。発注から納品までの期間（1〜2週間程度を想定）に余裕を持たせた日数。
@@ -35,19 +27,8 @@ export function ChemstockApp() {
   const path = pathname;
   const ctx = useChemstock();
   const { data, selectedRoomId } = ctx;
-  const [draft, setDraft] = useState<Draft>(() => {
-    if (typeof window === "undefined") return emptyDraft;
-    try { return { ...emptyDraft, ...(JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "null") || {}) }; } catch { return emptyDraft; }
-  });
-  const [message, setMessage] = useState("");
-  const [lastResult, setLastResult] = useState<MovementResult | null>(() => {
-    if (typeof window === "undefined") return null;
-    try { return JSON.parse(sessionStorage.getItem(RESULT_KEY) || "null"); } catch { return null; }
-  });
   const [modal, setModal] = useState<"" | "cancel" | "threshold" | "deactivate">("");
   const [modalMessage, setModalMessage] = useState("");
-  const [from, setFrom] = useState("");
-  const amountForm = useFieldErrors();
   const modalForm = useFieldErrors();
   const [targetId, setTargetId] = useState("");
   const [operator, setOperator] = useState("");
@@ -58,23 +39,12 @@ export function ChemstockApp() {
   const [saving, setSaving] = useState(false);
   const sending = useRef(false);
   const modalRef = useDialog(!!modal, () => setModal(""));
-  const previousIdentity = useRef<string | null>(null);
 
-  useEffect(() => { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); }, [draft]);
-  useEffect(() => { if (lastResult) sessionStorage.setItem(RESULT_KEY, JSON.stringify(lastResult)); }, [lastResult]);
   useEffect(() => { sessionStorage.setItem("chemstock-graph-period", period); }, [period]);
   useEffect(() => { sessionStorage.setItem(GRAPH_SOLVENT_KEY, graphSolventId); }, [graphSolventId]);
-  useEffect(() => { if (path === "/inventory/action/use" || path === "/inventory/action/use/confirm") setDraft((current) => ({ ...current, type: "use" })); }, [path]);
-  const resetAmountForm = amountForm.reset;
-  useEffect(() => { setMessage(""); setModal(""); resetAmountForm(); const params = new URLSearchParams(window.location.search); setFrom(params.get("from") || ""); }, [pathname, resetAmountForm]);
-  useEffect(() => {
-    if (!data) return;
-    const identity = `${data.account.id}:${data.account.role}`;
-    if (previousIdentity.current && previousIdentity.current !== identity) setDraft((current) => ({ ...current, operator: "" }));
-    previousIdentity.current = identity;
-  }, [data]);
+  useEffect(() => { setModal(""); }, [pathname]);
 
-  const executeLive = async (operation: "movement" | "cancel" | "correct" | "threshold" | "deactivate", targetId: string, payload: JsonPayload, onSuccess: () => void, failureMessage: string, onError: (text: string) => void = setMessage) => {
+  const executeLive = async (operation: "movement" | "cancel" | "correct" | "threshold" | "deactivate", targetId: string, payload: JsonPayload, onSuccess: () => void, failureMessage: string, onError: (text: string) => void) => {
     if (sending.current) return;
     sending.current = true;
     setSaving(true);
@@ -95,7 +65,6 @@ export function ChemstockApp() {
   const solventFor = (stock?: Stock) => data?.solvents.find((solvent) => solvent.id === stock?.solvent_id);
   const stockFor = (id: string) => data?.stocks.find((stock) => stock.id === id && (data.account.role === "global_admin" || stock.room_id === data.account.room_id));
   const go = (path: string) => router.push(path);
-  const updateDraft = (part: Partial<Draft>) => setDraft((current) => ({ ...current, ...part }));
   const canAdmin = data ? ADMIN_ROLES.includes(data.account.role) : false;
 
   // 画面の部品は components/chemstock/screen-parts.tsx（#75）。画面ごとの分割（#77〜#79）までは、ここから関数の形で呼ぶ
@@ -103,51 +72,22 @@ export function ChemstockApp() {
   const card = (children: React.ReactNode, className = "") => <Card className={className}>{children}</Card>;
   const button = (label: string, onClick: () => void, secondary = false, disabled = false, danger = false) => <ActionButton label={label} onClick={onClick} secondary={secondary} disabled={disabled} danger={danger} />;
   const linkRow = (title: string, path: string, icon: React.ReactNode, sub?: string, badge?: number) => <LinkRow title={title} href={path} icon={icon} sub={sub} badge={badge} />;
-  const roomPicker = () => <RoomPicker onSelect={() => { setDraft(emptyDraft); setGraphSolventId(""); }} />;
 
   // 外枠・下部タブ・読み込み中・読み込み失敗は app/(app)/layout.tsx の AppShell が出す（#76）
   if (!data) return null;
 
   const namedStock = (stock: Stock) => solventFor(stock)?.name || "不明な溶媒";
-  const currentStock = scopedStocks.find((stock) => stock.solvent_id === draft.solventId);
-  const positiveAmount = movementAmount(draft.amount, draft.unit, data.settings);
-  const signedAmount = (positiveAmount || 0) * (draft.type === "add" ? 1 : draft.type === "use" ? -1 : 0);
   const unreadCount = canAdmin ? data.adminOverview?.unreadNotificationCount || 0 : 0;
   const dqOverview = canAdmin ? data.adminOverview : null;
   const dqWarning = data.adminManagement?.warningRatio ?? data.adminOverview?.warningRatio ?? 0.8;
   const forecastFor = (stock: Stock): Forecast | undefined => data.forecasts.find((item) => item.inventoryId === stock.id);
-  const selectableSolvents = data.solvents.filter((solvent) => scopedStocks.some((stock) => stock.solvent_id === solvent.id && stock.is_active));
 
-  const occurredError = (value: string, openedAt?: string) => {
-    if (!value) return undefined;
-    const time = new Date(value).getTime();
-    return !Number.isFinite(time) || time > Date.now() || time < new Date(openedAt || 0).getTime() ? "入出庫日時は在庫の開始時刻から現在までで入力してください。" : undefined;
-  };
-  const amountCheck = amountForm.bind({
-    type: !draft.type ? "区分を選んでください（使用する／入庫する）。" : undefined,
-    amount: positiveAmount === null ? "0より大きい数量を入力してください。"
-      : draft.type === "use" && (!currentStock || currentStock.amount < positiveAmount) ? `在庫（${currentStock ? formatAmount(currentStock.amount) : formatAmount(0)}）を超える量は使用できません。` : undefined,
-    operator: !draft.operator.trim() ? "実操作者名を入力してください。" : undefined,
-    occurredAt: occurredError(draft.occurredAt, currentStock?.opened_at),
-  });
   // 利用停止の確認（/manage/types）。取消と下限値変更のダイアログは components/chemstock/ に分けた（#77）
   const modalCheck = modalForm.bind({
     operator: !operator.trim() ? "実操作者名を入力してください。" : undefined,
     reason: !reason.trim() ? "停止理由を入力してください。" : undefined,
   } satisfies FieldErrors);
   const openModal = (next: "" | "cancel" | "threshold" | "deactivate") => { setOperator(""); setReason(""); setModalMessage(""); modalForm.reset(); setModal(next); };
-
-  const submitAdjustment = async () => {
-    if (!draft.type) { setMessage("区分（入庫する／使用する）を選んでください。"); return; }
-    if (!draft.roomId || draft.roomId !== selectedRoomId || !draft.solventId || positiveAmount === null || !draft.operator.trim()) { setMessage("研究室・溶媒・正の数量・実操作者名を確認してください。"); return; }
-    const finished: MovementResult = { roomName: room?.name || "", solventName: data.solvents.find((solvent) => solvent.id === draft.solventId)?.name || "", type: draft.type, change: signedAmount, after: Number(((currentStock?.amount || 0) + signedAmount).toFixed(2)) };
-    const resetDraft = () => { setDraft((current) => ({ ...emptyDraft, roomId: current.roomId })); setLastResult(finished); };
-    const occurred = draft.occurredAt ? new Date(draft.occurredAt) : null;
-    if (occurred && (!Number.isFinite(occurred.getTime()) || occurred.getTime() > Date.now() || occurred.getTime() < new Date(currentStock?.opened_at || 0).getTime())) { setMessage("入出庫日時は在庫の開始時刻から現在までで入力してください。"); return; }
-    if (draft.type === "use" && (!currentStock || currentStock.amount + signedAmount < 0)) { setMessage("在庫が不足しています。"); return; }
-    if (!currentStock || !currentStock.is_active) { setMessage("対象の在庫が見つかりません。画面を読み込み直してください。"); return; }
-    await executeLive("movement", currentStock.id, { changeAmount: signedAmount, operatorName: draft.operator.trim(), purpose: draft.purpose.trim() || null, occurredAt: occurred?.toISOString() || null }, () => { resetDraft(); go("/inventory/complete"); }, "保存に失敗しました。");
-  };
 
   const commitDeactivation = async () => {
     const stock = stockFor(targetId);
@@ -178,31 +118,11 @@ export function ChemstockApp() {
       {upcoming.length > 0 && card(<><h2 className="cs-alert-title cs-alert-title-soon"><CalendarClock size={18} aria-hidden="true" />{HOME_FORECAST_DAYS}日以内に下限に届く見込み</h2>{upcoming.map((stock) => <Link className="cs-alert-row" href={`/inventory/detail/${stock.id}?from=home`} key={stock.id}><span>{namedStock(stock)}</span><span className="cs-alert-value">{new Date(forecastFor(stock)!.forecastAt!).toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" })}頃<ChevronRight size={15} aria-hidden="true" /></span></Link>)}</>, "cs-soon")}
       <div className="cs-home-links"><Link className="cs-home-link" href={"/inventory/adjust"}><Plus size={20} aria-hidden="true" />登録・使用</Link><Link className="cs-home-link" href={"/inventory"}><Search size={20} aria-hidden="true" />在庫一覧</Link></div>
     </>;
-  } else if (path === "/inventory/adjust") {
-    content = <>{header("登録・使用")}{roomPicker()}
-      <h2 className="cs-field" id="cs-solvent-label">溶媒を選ぶ</h2>
-      {data.account.role === "global_admin" && !selectedRoomId ? card(<p className="cs-muted">研究室を選ぶと溶媒が表示されます。</p>) : selectableSolvents.length ? <ul className="cs-option-list cs-solvent-choices" aria-labelledby="cs-solvent-label">{selectableSolvents.map((solvent) => { const stock = scopedStocks.find((item) => item.solvent_id === solvent.id && item.is_active); return <li key={solvent.id}><button type="button" className="cs-option cs-solvent-choice" onClick={() => { setDraft({ ...emptyDraft, solventId: solvent.id, roomId: selectedRoomId }); go("/inventory/action/add"); }}><span className="cs-row-body"><strong>{solvent.name}</strong>{stock && isLowStock(stock) && <small className="cs-low-label"><AlertTriangle size={13} aria-hidden="true" />下限以下</small>}</span>{stock && <strong className="cs-tabular cs-row-amount">{formatAmount(stock.amount)}</strong>}<ChevronRight size={17} aria-hidden="true" /></button></li>; })}</ul> : card(<p className="cs-muted">溶媒が登録されていません。</p>)}
-      <h2 className="cs-field">記録を確認・訂正する</h2>{linkRow("入出庫履歴", "/inventory/history", <History size={21} />, "時刻・用途の確認、記録の取消・編集")}
-    </>;
-  } else if (path.startsWith("/inventory/action/")) {
-    const confirm = path.endsWith("/confirm");
-    const fromQuery = from ? `?from=${from}` : "";
-    const name = data.solvents.find((solvent) => solvent.id === draft.solventId)?.name;
-    content = <>{header(confirm ? "確認" : "数量入力", confirm ? undefined : from === "detail" && currentStock ? `/inventory/detail/${currentStock.id}` : "/inventory/adjust")}{card(<><span className="cs-target-name"><small>{room?.name || "研究室未選択"}</small><strong>{name || "溶媒未選択"}</strong></span>{!confirm && currentStock && <span className="cs-target-amount"><small>現在量</small><strong>{formatAmount(currentStock.amount)}</strong></span>}</>, "cs-target")}
-      {!confirm ? <><div className="cs-field"><span id="cs-type-label">区分</span><div className="cs-segment" role="group" aria-labelledby="cs-type-label" tabIndex={-1} {...amountCheck.field("type")}><button type="button" aria-pressed={draft.type === "use"} className={draft.type === "use" ? "active" : ""} onClick={() => updateDraft({ type: "use" })}>使用する</button><button type="button" aria-pressed={draft.type === "add"} className={draft.type === "add" ? "active" : ""} onClick={() => updateDraft({ type: "add" })}>入庫する</button></div>{!draft.type && !amountCheck.has("type") && <span className="cs-field-hint">使用か入庫かを選んでください。</span>}{amountCheck.error("type")}</div>
-        <div className="cs-field"><AmountInput label="数量" amount={draft.amount} unit={draft.unit} onChange={(next) => updateDraft(next)} settings={data.settings} field={amountCheck.field("amount")} error={amountCheck.error("amount")} /></div>
-        <label className="cs-field">実操作者名 <em>必須</em><input {...amountCheck.field("operator")} value={draft.operator} onChange={(event) => updateDraft({ operator: event.target.value })} placeholder="氏名を入力" maxLength={100} /></label>{amountCheck.error("operator")}
-        <details className="cs-card cs-amount-more" open={!!draft.purpose || amountCheck.has("occurredAt")}><summary>用途・メモと入出庫日時（任意）</summary><label className="cs-field">用途・メモ<input value={draft.purpose} onChange={(event) => updateDraft({ purpose: event.target.value })} placeholder="任意" maxLength={500} /></label><label className="cs-field">入出庫日時<span className="cs-field-hint">後日まとめて記録するときだけ変更します。</span><input {...amountCheck.field("occurredAt")} type="datetime-local" value={draft.occurredAt} onChange={(event) => updateDraft({ occurredAt: event.target.value })} /></label>{amountCheck.error("occurredAt")}</details>
-        <div className="cs-actions">{button("確認へ", () => { if (!selectedRoomId || !draft.solventId) { setMessage("研究室と溶媒を選び直してください。"); return; } if (!amountCheck.check()) return; go(`/inventory/action/add/confirm${fromQuery}`); })}</div>
-      </> : <>{card(<><p className={`cs-confirm-type ${draft.type === "use" ? "cs-confirm-use" : ""}`}>{draft.type === "add" ? <Plus size={18} aria-hidden="true" /> : draft.type === "use" ? <Minus size={18} aria-hidden="true" /> : null}区分：{typeLabel(draft.type)}</p><table className="cs-confirm-amounts"><caption className="sr-only">在庫の変化</caption><tbody><tr><th scope="row">現在量</th><td>{currentStock ? formatAmount(currentStock.amount) : "—"}</td></tr><tr><th scope="row">{typeLabel(draft.type)}量</th><td>{formatSignedAmount(signedAmount)}</td></tr><tr className="cs-confirm-after"><th scope="row">更新後</th><td>{currentStock ? formatAmount(currentStock.amount + signedAmount) : "—"}</td></tr></tbody></table></>)}{card(<div className="cs-summary"><span>実操作者</span><strong>{draft.operator}</strong>{draft.purpose && <><span>用途・メモ</span><strong>{draft.purpose}</strong></>}{draft.occurredAt && <><span>入出庫日時</span><strong>{new Date(draft.occurredAt).toLocaleString("ja-JP")}</strong></>}</div>)}<p className="cs-muted">この内容で在庫を更新します。</p><div className="cs-actions cs-pair">{button("修正する", () => go(`/inventory/action/add${fromQuery}`), true)}<ActionButton label="実行する" onClick={submitAdjustment} disabled={saving || !draft.type} /></div></>}
-    </>;
-  } else if (path === "/inventory/complete") {
-    content = <>{header("完了")}<div className="cs-done"><span><Check size={46} /></span><h2>{lastResult ? `${typeLabel(lastResult.type)}を記録しました` : "記録しました"}</h2>{card(<>{lastResult ? <>{lastResult.roomName} ／ {lastResult.solventName}<br /><strong className="cs-tabular">{formatSignedAmount(lastResult.change)}</strong><span className="cs-complete-after">更新後の残量 <strong className="cs-tabular">{formatAmount(lastResult.after)}</strong></span></> : "記録しました"}</>)}<div className="cs-actions">{button("ホームに戻る", () => go("/home"))}{button("続けて操作する", () => go("/inventory/adjust"), true)}</div></div></>;
   } else {
     content = <ExtraScreens path={path} data={data} selectedRoomId={selectedRoomId} scopedStocks={scopedStocks} scopedLogs={scopedLogs} roomName={room?.name || ""} period={period} setPeriod={setPeriod} graphSolventId={graphSolventId} setGraphSolventId={setGraphSolventId} newSolvent={newSolvent} setNewSolvent={setNewSolvent} targetId={targetId} setTargetId={setTargetId} setModal={openModal} go={go} header={header} card={card} button={button} linkRow={linkRow} canAdmin={canAdmin} unreadCount={unreadCount} />;
   }
 
-  return <>{content}{message && <div className="cs-message" role="alert">{message}</div>}
+  return <>{content}
     {modal === "deactivate" && <div className="cs-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setModal(""); }}><div className="cs-modal" ref={modalRef} role="dialog" aria-modal="true" aria-label="利用停止確認"><h2>この溶媒を利用停止しますか？</h2><p className="cs-muted">残量がないときだけ停止できます。在庫と履歴は残ります。</p><label className="cs-field">実操作者名 <em>必須</em><input {...modalCheck.field("operator")} value={operator} onChange={(event) => setOperator(event.target.value)} /></label>{modalCheck.error("operator")}<label className="cs-field">停止理由 <em>必須</em><input {...modalCheck.field("reason")} value={reason} onChange={(event) => setReason(event.target.value)} /></label>{modalCheck.error("reason")}
       {modalMessage && <div className="cs-message" role="alert">{modalMessage}</div>}
       <div className="cs-pair">{button("閉じる", () => setModal(""), true, saving)}<ActionButton label="利用停止する" onClick={commitDeactivation} disabled={saving} danger /></div></div></div>}

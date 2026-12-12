@@ -1,5 +1,5 @@
-import { ChemstockApp } from "@/components/chemstock-app";
+import { CompleteScreen } from "@/components/screens/complete-screen";
 
 export default function Page() {
-  return <ChemstockApp />;
+  return <CompleteScreen />;
 }

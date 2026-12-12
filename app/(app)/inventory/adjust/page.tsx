@@ -1,5 +1,5 @@
-import { ChemstockApp } from "@/components/chemstock-app";
+import { AdjustScreen } from "@/components/screens/adjust-screen";
 
 export default function Page() {
-  return <ChemstockApp />;
+  return <AdjustScreen />;
 }
