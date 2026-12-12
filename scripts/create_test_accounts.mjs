@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createClient } from "@supabase/supabase-js";
+import { loginEmail } from "../lib/login-email.mjs";
 
 const url = process.env.CHEMSTOCK_TEST_SUPABASE_URL;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -68,7 +69,12 @@ if (!room) {
 }
 
 for (const definition of definitions) {
-  let user = await findAuthUser(definition.email);
+  // Auth のメールアドレスはログイン ID から決める（#98）。definition.email は accounts.email の連絡先
+  const authEmail = loginEmail(definition.loginId);
+  if (await findAuthUser(definition.email)) {
+    throw new Error(`${definition.loginId} の Auth ユーザーが旧形式のメールアドレスのままです。先に npm run auth-emails:migrate で移してください。`);
+  }
+  let user = await findAuthUser(authEmail);
   let password = credentials.accounts[definition.email]?.password;
   if (user && user.app_metadata?.chemstock_test_account !== true) {
     throw new Error(`${definition.email} は既存の別ユーザーです。変更せず停止しました。`);
@@ -76,7 +82,7 @@ for (const definition of definitions) {
   if (!user) {
     password ||= randomBytes(24).toString("base64url");
     user = await checked(await client.auth.admin.createUser({
-      email: definition.email,
+      email: authEmail,
       password,
       email_confirm: true,
       app_metadata: { chemstock_test_account: true },

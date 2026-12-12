@@ -1,6 +1,7 @@
 // ローカル Supabase（`supabase start`）の接続先と鍵を、`supabase status` から読み取る（#57）。
 // .env ファイルは読まない・書かない。鍵は画面やログに出さず、子プロセスの環境変数として渡すだけにする。
 import { execFileSync } from "node:child_process";
+import { loginEmail } from "../lib/login-email.mjs";
 
 export function localSupabaseEnv() {
   let status;
@@ -22,9 +23,10 @@ export function localSupabaseEnv() {
 }
 
 // シード（supabase/seed.sql）で作るログイン用アカウント。パスワードはローカル専用の固定値
+// email は Auth のメールアドレス（ログイン ID から決まる。#98）。accounts.email の連絡先とは別
 export const LOCAL_PASSWORD = "chemstock-local";
 export const LOCAL_ACCOUNTS = {
-  lab: { loginId: "test-lab", email: "test-lab@chemstock.test" },
-  solvent_room_admin: { loginId: "test-solvent-admin", email: "test-solvent-admin@chemstock.test" },
-  global_admin: { loginId: "test-admin", email: "test-admin@chemstock.test" },
+  lab: { loginId: "test-lab", email: loginEmail("test-lab") },
+  solvent_room_admin: { loginId: "test-solvent-admin", email: loginEmail("test-solvent-admin") },
+  global_admin: { loginId: "test-admin", email: loginEmail("test-admin") },
 };

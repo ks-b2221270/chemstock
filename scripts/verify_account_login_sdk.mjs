@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import ts from "typescript";
-import { createClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
+import { loginEmail } from "../lib/login-email.mjs";
 
 // Installed SDK integration, synthetic fetch only. No .env, credentials, Auth
 // service or database is used; every HTTP route and query is allowlisted.
@@ -11,7 +11,7 @@ const ID = "00000000-0000-0000-0000-000000000001";
 const OTHER = "00000000-0000-0000-0000-000000000002";
 const URL_BASE = "https://sdk-fixture.supabase.test";
 const COOKIE = "sb-sdk-fixture-auth-token";
-const syntheticEnv = { NEXT_PUBLIC_SUPABASE_URL: URL_BASE, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "synthetic-public", SUPABASE_SERVICE_ROLE_KEY: "synthetic-service" };
+const syntheticEnv = { NEXT_PUBLIC_SUPABASE_URL: URL_BASE, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "synthetic-public" };
 const source = await readFile(new URL("../lib/account-login.ts", import.meta.url), "utf8");
 const compiled = ts.transpileModule(source, { fileName: "lib/account-login.ts", compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, strict: true }, reportDiagnostics: true });
 assert.equal((compiled.diagnostics ?? []).filter((d) => d.category === ts.DiagnosticCategory.Error).length, 0);
@@ -25,6 +25,7 @@ function fixture(existing = []) {
   const jar = new Map(existing.map(({ name, value }) => [name, value]));
   const calls = { fetch: [], unexpected: [], writes: [], cookieReads: 0, sdkLogs: [] };
   let scenario = { padding: 0, id: ID, wrongPassword: false };
+  let issuedToken = "";
   const fakeFetch = async (input, init = {}) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     const method = init.method ?? (input instanceof Request ? input.method : "GET");
@@ -32,19 +33,18 @@ function fixture(existing = []) {
     const record = `${method} ${url.pathname}${url.search}`;
     calls.fetch.push(record);
     assert.equal(calls.writes.length, 0, "HTTP auth must complete before response cookies are committed");
-    if (url.origin === URL_BASE && method === "GET" && url.pathname === "/rest/v1/accounts" && url.searchParams.get("select") === "id" && url.searchParams.get("login_id") === "eq.Lab-A" && [...url.searchParams.keys()].length === 2 && headers.get("apikey") === syntheticEnv.SUPABASE_SERVICE_ROLE_KEY) {
-      return json([{ id: ID }]);
-    }
-    if (url.origin === URL_BASE && method === "GET" && url.pathname === `/auth/v1/admin/users/${ID}` && !url.search && headers.get("Authorization") === `Bearer ${syntheticEnv.SUPABASE_SERVICE_ROLE_KEY}`) {
-      return json(authUser(ID, 0));
+    // After sign-in, the new session (its own access token, not the publishable key) reads its accounts row
+    if (url.origin === URL_BASE && method === "GET" && url.pathname === "/rest/v1/accounts" && url.searchParams.get("select") === "login_id" && url.searchParams.get("id") === `eq.${scenario.id}` && [...url.searchParams.keys()].length === 2 && headers.get("apikey") === syntheticEnv.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY && headers.get("Authorization") === `Bearer ${issuedToken}`) {
+      const row = scenario.id === ID ? { login_id: "Lab-A" } : null;
+      return (headers.get("Accept") ?? "").includes("vnd.pgrst.object") ? (row ? json(row) : json({ code: "PGRST116" }, 406)) : json(row ? [row] : []);
     }
     if (url.origin === URL_BASE && method === "POST" && url.pathname === "/auth/v1/token" && url.search === "?grant_type=password" && headers.get("apikey") === syntheticEnv.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
       const body = JSON.parse(init.body ?? (input instanceof Request ? await input.text() : "null"));
-      assert.equal(body.email, "current-auth@synthetic.test");
+      assert.equal(body.email, loginEmail("Lab-A"));
       assert.equal(body.password, "synthetic-password");
       if (scenario.wrongPassword) return json({ code: "invalid_credentials", msg: "Synthetic invalid credentials" }, 400);
       const iat = Math.floor(Date.now() / 1000), exp = iat + 3600;
-      const accessToken = `${base64({ alg: "HS256", typ: "JWT" })}.${base64({ sub: scenario.id, aud: "authenticated", role: "authenticated", iat, exp, iss: URL_BASE + "/auth/v1" })}.synthetic-signature`;
+      const accessToken = issuedToken = `${base64({ alg: "HS256", typ: "JWT" })}.${base64({ sub: scenario.id, aud: "authenticated", role: "authenticated", iat, exp, iss: URL_BASE + "/auth/v1" })}.synthetic-signature`;
       return json({ access_token: accessToken, refresh_token: "synthetic-refresh-token", token_type: "bearer", expires_in: 3600, expires_at: exp, user: authUser(scenario.id, scenario.padding) });
     }
     calls.unexpected.push(record);
@@ -52,7 +52,7 @@ function fixture(existing = []) {
   };
   const imports = {
     "server-only": {},
-    "@supabase/supabase-js": { createClient: (url, key, config) => createClient(url, key, { ...config, global: { ...config.global, fetch: fakeFetch } }) },
+    "@/lib/login-email.mjs": { loginEmail },
     "@supabase/ssr": { createServerClient: (url, key, config) => createServerClient(url, key, { ...config, global: { ...config.global, fetch: fakeFetch } }) },
     "next/headers": { cookies: async () => {
       calls.cookieReads++;
@@ -97,7 +97,7 @@ globalThis.fetch = async () => { throw new Error("External network disabled in S
 try {
   const subject = fixture([{ name: "unrelated", value: "preserve" }, { name: "sb-other-auth-token", value: "preserve-other-project" }]);
   assert.equal(await subject.signIn(), true);
-  assert.deepEqual(subject.calls.fetch.map((path) => path.split("?")[0]), ["GET /rest/v1/accounts", `GET /auth/v1/admin/users/${ID}`, "POST /auth/v1/token"]);
+  assert.deepEqual(subject.calls.fetch.map((path) => path.split("?")[0]), ["POST /auth/v1/token", "GET /rest/v1/accounts"]);
   assert.ok(subject.jar.has(COOKIE), "small session uses the SDK's unchunked cookie");
   assert.equal([...subject.jar.keys()].filter((name) => name.startsWith(COOKIE + ".")).length, 0);
   await subject.restore();

@@ -60,3 +60,4 @@ __pycache__/
 # Playwright の E2E テストの出力（#57）
 /test-results/
 /playwright-report/
+/auth-emails.backup.*.json
