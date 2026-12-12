@@ -34,7 +34,7 @@ export function toLogStatus(value: string): StockLog["status"] {
 export const fromRpcJson = <T>(value: Json): T => value as T;
 export type AppSettings = { unitGalToL: number; unitTokanToL: number; forecastWindowDays: number };
 export type Forecast = { inventoryId: string; status: "forecast" | "no_outbound_history" | "threshold_not_set" | "already_below_threshold" | "inactive" | "beyond_horizon"; dailyUse: number; daysUntilLow: number | null; forecastAt: string | null };
-export type DataSet = { account: Account; rooms: Room[]; solvents: Solvent[]; stocks: Stock[]; logs: StockLog[]; notices: Notice[]; settings: AppSettings; forecasts: Forecast[]; adminOverview?: AdminOverview | null; adminEmailStatus?: AdminEmailStatus | null; adminManagement?: AdminManagement | null };
+export type DataSet = { account: Account; rooms: Room[]; solvents: Solvent[]; stocks: Stock[]; notices: Notice[]; settings: AppSettings; forecasts: Forecast[]; adminOverview?: AdminOverview | null; adminEmailStatus?: AdminEmailStatus | null; adminManagement?: AdminManagement | null };
 
 /**
  * 量の表示（#47）。数量は小数第2位まで保存するので、どの画面でも小数第2位まで出す（例: 2.00 L、1,234.50 L）。

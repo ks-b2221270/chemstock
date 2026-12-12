@@ -73,6 +73,12 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: シードの DB に画面からログインし、在庫の 5 操作と 3 ロールの表示を確かめる（E2E）
         run: npm run e2e
+      - name: シード直後の状態に戻し、入出庫の履歴を 1 万件足す（#92）
+        run: |
+          npm run db:local:reset
+          npm run db:local:bulk-logs
+      - name: 履歴 1 万件の DB で、画面を移るときに読み込む履歴の件数を数える（E2E）
+        run: npm run e2e:bulk
       - name: E2E のスクリーンショットと失敗時のトレースを保存する
         if: always()
         uses: actions/upload-artifact@v4

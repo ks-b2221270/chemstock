@@ -4,7 +4,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { JsonPayload } from "@/lib/database";
-import { readAllInventoryLogs } from "@/lib/supabase/inventory-logs";
 import { GENERIC_SAVE_ERROR, knownErrorMessage, loadErrorMessage, UserFacingError } from "@/lib/error-messages";
 import { AdminEmailStatus, AdminManagement, AdminOverview, AppSettings, DataSet, Forecast, fromRpcJson, toRole } from "@/lib/chemstock-ui";
 
@@ -96,11 +95,10 @@ export function ChemstockProvider({ children }: { children: React.ReactNode }) {
         }
         const accountResult = await client.from("accounts").select("id, room_id, role, login_id").eq("id", auth.data.user.id).single();
         if (accountResult.error || !accountResult.data) throw new UserFacingError("アカウント情報を取得できません。基礎DBとアカウントを確認してください。");
-        const [rooms, solvents, stocks, logs, settingsResult, forecastsResult] = await Promise.all([
+        const [rooms, solvents, stocks, settingsResult, forecastsResult] = await Promise.all([
           client.from("rooms").select("id, name").order("name"),
           client.from("solvents").select("id, name, cas_number, formula, molecular_weight").order("name"),
           client.from("inventory").select("id, room_id, solvent_id, amount, opening_amount, opened_at, low_stock_threshold, is_active, last_updated"),
-          readAllInventoryLogs(client),
           client.rpc("app_settings"),
           client.rpc("inventory_forecasts"),
         ]);
@@ -130,7 +128,6 @@ export function ChemstockProvider({ children }: { children: React.ReactNode }) {
           rooms: rooms.data || [],
           solvents: (solvents.data || []).map((solvent) => ({ ...solvent, designated_quantity: adminManagement?.solvents.find((item) => item.id === solvent.id)?.designatedQuantity ?? null })),
           stocks: (stocks.data || []).map((stock) => ({ ...stock, amount: Number(stock.amount), opening_amount: Number(stock.opening_amount), low_stock_threshold: stock.low_stock_threshold == null ? null : Number(stock.low_stock_threshold) })),
-          logs,
           notices: adminOverview?.notifications || [],
           settings: { unitGalToL: Number(settings.unitGalToL), unitTokanToL: Number(settings.unitTokanToL), forecastWindowDays: Number(settings.forecastWindowDays) },
           forecasts: fromRpcJson<Forecast[] | null>(forecastsResult.data) || [],

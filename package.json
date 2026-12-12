@@ -9,6 +9,7 @@
     "db:local:start": "supabase start",
     "db:local:reset": "supabase db reset",
     "db:local:stop": "supabase stop",
+    "db:local:bulk-logs": "node scripts/seed_bulk_logs.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
@@ -19,6 +20,7 @@
     "verify:local": "node scripts/verify_local_seed.mjs",
     "e2e": "playwright test --project=flows",
     "e2e:screens": "playwright test --project=screens",
+    "e2e:bulk": "playwright test --project=bulk",
     "test-accounts:create": "node scripts/create_test_accounts.mjs",
     "db:types": "python3 scripts/gen_db_types.py",
     "db:types:check": "python3 scripts/gen_db_types.py --check"
