@@ -1,5 +1,5 @@
-import { ChemstockApp } from "@/components/chemstock-app";
+import { DesignatedQuantityScreen } from "@/components/screens/designated-quantity-screen";
 
 export default function Page() {
-  return <ChemstockApp />;
+  return <DesignatedQuantityScreen />;
 }
