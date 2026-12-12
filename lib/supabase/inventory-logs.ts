@@ -54,3 +54,24 @@ export async function readLogById(client: ReturnType<typeof createClient>, id: s
   if (result.error) throw result.error;
   return result.data ? toStockLog(result.data as LogRow) : null;
 }
+
+/** 1 回の問い合わせで取得する最大件数（PostgREST の上限より小さくする） */
+const TREND_BATCH_SIZE = 1000;
+
+/**
+ * 残量推移グラフ用に、1 つの在庫の有効な記録のうち since 以降のものを、日時の古い順にすべて取得する（#91）。
+ * 期間の始まりより前の記録は読まない（始まりの残量は現在量と期間内の記録から求める）。
+ */
+export async function readTrendLogs(client: ReturnType<typeof createClient>, inventoryId: string, since: string): Promise<StockLog[]> {
+  const logs: StockLog[] = [];
+  for (let from = 0; ; from += TREND_BATCH_SIZE) {
+    const result = await client.from("inventory_logs").select(LOG_COLUMNS)
+      .eq("inventory_id", inventoryId).eq("status", "active").gte("occurred_at", since)
+      .order("occurred_at", { ascending: true }).order("id", { ascending: true })
+      .range(from, from + TREND_BATCH_SIZE - 1);
+    if (result.error) throw result.error;
+    const rows = (result.data || []) as LogRow[];
+    logs.push(...rows.map(toStockLog));
+    if (rows.length < TREND_BATCH_SIZE) return logs;
+  }
+}

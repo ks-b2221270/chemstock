@@ -408,7 +408,35 @@ def main() -> None:
             expect_error("set role anon; select public.inventory_command('movement', "
                          f"'{STOCK_A}', '{{}}', '00000000-0000-0000-0000-000000000499')",
                          "permission denied")
-            print("inventory commands: roles, replay, stock, audits, DQ and email outbox verified")
+            # 利用履歴分析の集計（#91）: 研究室と期間に絞って数え、RLS で他の研究室は 0 件になる
+            room_a = "00000000-0000-0000-0000-000000000101"
+            room_b = "00000000-0000-0000-0000-000000000102"
+            command(LAB_A, "movement", STOCK_A, {"changeAmount": -0.5, "operatorName": "Student A"}, 601)
+
+            def analysis(actor: str, room: str, days: int) -> dict:
+                return json.loads(sql(
+                    f"set role authenticated; set request.jwt.claim.sub = '{actor}'; "
+                    f"select public.usage_analysis('{room}', {days})"))
+
+            expected = json.loads(sql(f"""
+                select jsonb_build_object(
+                  'useCount', count(*) filter (where l.change_amount < 0),
+                  'addCount', count(*) filter (where l.change_amount > 0),
+                  'usedTotal', coalesce(-sum(l.change_amount) filter (where l.change_amount < 0), 0))
+                from public.inventory_logs l join public.inventory i on i.id = l.inventory_id
+                where i.room_id = '{room_a}' and l.status = 'active'
+                  and l.occurred_at >= now() - interval '30 days'"""))
+            summary = analysis(LAB_A, room_a, 30)
+            assert summary["useCount"] == expected["useCount"] >= 1, summary
+            assert summary["addCount"] == expected["addCount"], summary
+            assert float(summary["usedTotal"]) == float(expected["usedTotal"]) > 0, summary
+            assert abs(sum(float(item["amount"]) for item in summary["ranking"]) - float(summary["usedTotal"])) < 1e-9
+            assert analysis(LAB_A, room_b, 30) == {"useCount": 0, "addCount": 0, "usedTotal": 0, "ranking": []}
+            assert analysis(GLOBAL, room_a, 30) == summary
+            expect_error(f"set role authenticated; set request.jwt.claim.sub = '{LAB_A}'; "
+                         f"select public.usage_analysis('{room_a}', 0)", "INVALID_QUERY")
+            expect_error(f"set role anon; select public.usage_analysis('{room_a}', 30)", "permission denied")
+            print("inventory commands: roles, replay, stock, audits, DQ, email outbox and usage analysis verified")
         finally:
             subprocess.run([pg_ctl, "-D", str(data), "stop", "-m", "immediate"],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
