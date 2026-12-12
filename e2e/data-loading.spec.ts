@@ -1,5 +1,6 @@
 // データの取得の E2E。DB は書き換えない。
 // - 共通データを取り直すきっかけ（#89）: 画面を移っただけでは共通データを取り直さず、フォーカスが戻ったときには取り直す
+// - ログインの失敗（#98）: 存在しない ID と誤ったパスワードで応答が同じ
 // - 履歴のページング（#90）: 研究室ユーザーとして、件数を区切って続きを読んでも、全件を一度に読んだ結果と同じになる
 import { expect, test, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
@@ -34,6 +35,21 @@ function recordRestRequests(page: Page) {
   });
   return paths;
 }
+
+test("存在しない ID と誤ったパスワードで、ログイン画面の応答が同じ（#98）", async ({ page }) => {
+  const messages: string[] = [];
+  for (const [loginId, password] of [["no-such-account", LOCAL_PASSWORD], [LOCAL_ACCOUNTS.lab.loginId, "wrong-password"]]) {
+    await page.goto("/");
+    await page.getByLabel("アカウントID").fill(loginId);
+    await page.getByLabel("パスワード").fill(password);
+    await page.getByRole("button", { name: "ログイン" }).click();
+    const alert = page.getByText("ログインできませんでした。IDとパスワードを確認してください。");
+    await expect(alert).toBeVisible();
+    await expect(page).toHaveURL(/\/$|\/auth\/login/);
+    messages.push(await alert.innerText());
+  }
+  expect(messages[0]).toBe(messages[1]);
+});
 
 test("画面を移っても共通データを取り直さず、フォーカスが戻ったら取り直す", async ({ page }) => {
   await loginAsLab(page);

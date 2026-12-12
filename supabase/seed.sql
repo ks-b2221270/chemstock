@@ -20,7 +20,9 @@ insert into auth.users (
   email_change_token_current, phone_change, phone_change_token, reauthentication_token
 )
 select
-  '00000000-0000-0000-0000-000000000000', id, 'authenticated', 'authenticated', email,
+  '00000000-0000-0000-0000-000000000000', id, 'authenticated', 'authenticated',
+  -- Auth のメールアドレスはログイン ID から決める（lib/login-email.mjs と同じ式。#98）。email は accounts の任意の連絡先
+  'id-' || left(encode(extensions.digest(login_id, 'sha256'), 'hex'), 40) || '@accounts.chemstock.invalid',
   extensions.crypt('chemstock-local', extensions.gen_salt('bf')), now(),
   '{"provider":"email","providers":["email"],"chemstock_test_account":true}'::jsonb, '{}'::jsonb, now(), now(),
   '', '', '', '', '', '', '', ''

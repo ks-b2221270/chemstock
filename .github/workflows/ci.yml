@@ -67,6 +67,10 @@ jobs:
         run: npm run db:local:start
       - name: シードの 3 ロールでログインし、在庫の 5 操作を Auth・Data API 経由で確かめる
         run: npm run verify:local
+      - name: 旧形式の Auth のメールアドレスを、ログイン ID から決まる形に移せることを確かめる（#98）
+        run: |
+          npm run db:local:reset
+          npm run verify:auth-migration
       - name: シード直後の状態に戻す
         run: npm run db:local:reset
       - name: E2E 用のブラウザーを入れる

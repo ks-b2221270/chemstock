@@ -33,9 +33,9 @@ npm run dev:local        # ローカル Supabase の接続先と鍵を環境変�
 
 ## 実データを表示する
 
-`.env.local` に `NEXT_PUBLIC_SUPABASE_URL`、`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` と、サーバー専用の `SUPABASE_SERVICE_ROLE_KEY` を設定します。管理用キーに `NEXT_PUBLIC_` を付けたり、ブラウザーへ渡したりしないでください。対応する Supabase Auth ユーザー、`accounts` 行、[DBマイグレーション](supabase/README.md) が必要です。ログイン後、所属研究室の在庫・履歴を読み込みます。全体管理者は研究室を選択できます。
+`.env.local` に `NEXT_PUBLIC_SUPABASE_URL` と `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` を設定します。Web アプリは service role key を使いません（#98）。管理用スクリプトで使う `SUPABASE_SERVICE_ROLE_KEY` は、実行するときだけ環境変数で渡し、Web アプリの実行環境（Vercel など）には置かないでください。対応する Supabase Auth ユーザー、`accounts` 行、[DBマイグレーション](supabase/README.md) が必要です。ログイン後、所属研究室の在庫・履歴を読み込みます。全体管理者は研究室を選択できます。
 
-ログインには管理者が事前発行したアカウントID（`accounts.login_id`、例 `yamada_lab`）とパスワードを使います。IDの前後の空白は除き、大小文字は区別します。サーバー内で `accounts.id` と同じUUIDのAuthユーザーを照合し、現在のAuthメールを認証に使います。任意の連絡先である `accounts.email` は認証には使いません。アカウントの作成・回復は管理者が行い、自己登録・メール回復の旧画面はログイン画面へ戻ります。アプリ側の画面変更だけでは、Supabase側のサインアップ設定は変わりません。
+ログインには管理者が事前発行したアカウントID（`accounts.login_id`、例 `yamada_lab`）とパスワードを使います。IDの前後の空白は除き、大小文字は区別します。Auth のメールアドレスはログイン ID から決まります（`id-<SHA-256 の先頭 40 桁>@accounts.chemstock.invalid`、`lib/login-email.mjs`）。サーバーはそのアドレスでログインし、ログインしたセッションで自分の `accounts` 行を読み、ログイン ID が一致することを確かめます。任意の連絡先である `accounts.email` は認証には使いません。アカウントを作るときは、Auth のメールアドレスを必ずこの形にします（`scripts/create_test_accounts.mjs` を参照）。アカウントの作成・回復は管理者が行い、自己登録・メール回復の旧画面はログイン画面へ戻ります。アプリ側の画面変更だけでは、Supabase側のサインアップ設定は変わりません。
 
 ### 共有の開発用 Supabase のテストアカウント
 
@@ -50,6 +50,18 @@ npm run dev:local        # ローカル Supabase の接続先と鍵を環境変�
 生成されたパスワードは Git 管理外の `test-accounts.credentials.json` に保存されます。再実行時は既存アカウントの権限を照合し、不一致があれば停止します。ファイルを失った場合はスクリプト管理下のテストユーザーのパスワードを再発行します。メール確認は作成時に済ませるため、テストドメインへのメール配信は不要です。
 
 8つの[DBマイグレーション](supabase/README.md)を順に適用すると、入出庫・履歴の訂正と取消・在庫下限値の変更・利用停止、管理対象の追加・再開をCommand RPCで保存できます。管理者は指定数量の合算倍率・通知、欠品予測、溶媒マスタ・設定を画面で確認でき、全体管理者は法令値と限定設定を監査付きで変更できます。[共有アドレス向けメール通知](docs/指定数量メール通知設計案.md)の送信機能は初期状態で無効です。実Supabase環境へのマイグレーション適用とAuth・Data APIでの通し確認は未実施です。残りの工程は [実装タスク一覧](docs/実装タスク一覧.html) を参照してください。
+
+### 既存アカウントの Auth のメールアドレスを移す（#98）
+
+#98 より前に作ったアカウントは、Auth のメールアドレスが旧形式のままだとログインできません。アプリを更新する前に、管理者が次の順で移します。
+
+1. 対象の Supabase の URL と service role key を環境変数で渡し、確認だけを行う: `CHEMSTOCK_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... npm run auth-emails:migrate`
+   - 移すアカウントの UUID と件数、問題（同じ UUID の Auth ユーザーがない、など）が出ます。問題があれば何も変えずに止まります
+2. 問題がなければ `-- --apply` を付けて実行する。変更前のメールアドレスは `auth-emails.backup.<日時>.json`（所有者だけが読める・Git 管理外）に保存されます
+3. アプリを更新し、全ロールでログインできることを確かめる
+4. Vercel の Project Settings → Environment Variables から `SUPABASE_SERVICE_ROLE_KEY` を削除し、再デプロイする。鍵が漏れた可能性があれば、Supabase の API Keys で鍵を作り直す
+
+ローカル Supabase では `npm run verify:auth-migration` で、この移行を旧形式のデータに対して確かめられます（CI でも流しています）。
 
 `supabase/setup.sql` は旧デモ向けであり、上記の基礎マイグレーションを適用するDBへ投入しません。詳細は [supabase/README.md](supabase/README.md) を参照してください。
 
