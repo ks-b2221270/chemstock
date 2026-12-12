@@ -29,7 +29,7 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "flows", testMatch: "seed-operations.spec.ts" },
+    { name: "flows", testMatch: ["data-loading.spec.ts", "seed-operations.spec.ts"] },
     { name: "screens", testMatch: "screens.spec.ts" },
   ],
   webServer: {

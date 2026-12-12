@@ -151,7 +151,9 @@ export function ChemstockProvider({ children }: { children: React.ReactNode }) {
     }
     fetchData();
     return () => { cancelled = true; };
-  }, [router, outsideDashboard, pathname, reloadVersion]);
+  // 画面を移っただけでは取り直さない（共通レイアウトに置いているのでデータは残る）。
+  // 取り直すのは、ダッシュボードに入ったとき・保存の後・フォーカスが戻ったとき・再読み込みのとき（#89）
+  }, [router, outsideDashboard, reloadVersion]);
 
   const runCommand = useCallback(async (operation: "movement" | "cancel" | "correct" | "threshold" | "deactivate", targetId: string, payload: JsonPayload) => {
     const signature = JSON.stringify([dataRef.current?.account.id, operation, targetId, payload]);
