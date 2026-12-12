@@ -5,7 +5,7 @@ import { useDialog } from "@/components/use-dialog";
 import { useFieldErrors } from "@/components/use-field-errors";
 import { AmountInput } from "@/components/chemstock/amount-input";
 import { ChangeList } from "@/components/chemstock/change-list";
-import { formatAmount, formatSignedAmount, localDateTime, movementAmount, type AppSettings, type Stock, type StockLog } from "@/lib/chemstock-ui";
+import { formatAmount, formatSignedAmount, isOccurredAtInRange, localDateTime, movementAmount, OCCURRED_AT_ERROR, type AppSettings, type Stock, type StockLog } from "@/lib/chemstock-ui";
 
 export type EditLogChange = { change: number; operator: string; occurredAt: string; changedByName: string; reason: string };
 
@@ -27,7 +27,7 @@ export function EditLogForm({ log, stock, name, saving, settings, onCancelRecord
   const after = stock ? Number((stock.amount - log.change_amount + change).toFixed(2)) : 0;
   const check = form.bind({
     amount: !amountValid ? "0より大きい数量を入力してください。" : stock && after < 0 ? `変更後の残量が負になります（変更後 ${formatAmount(after)}）。` : undefined,
-    occurredAt: !Number.isFinite(date.getTime()) || date.getTime() > Date.now() || date.getTime() < new Date(stock?.opened_at || 0).getTime() ? "入出庫日時は在庫の開始時刻から現在までで入力してください。" : undefined,
+    occurredAt: !isOccurredAtInRange(date.getTime(), stock?.opened_at) ? OCCURRED_AT_ERROR : undefined,
     operator: !operator.trim() ? "記録の実操作者を入力してください。" : undefined,
     actualOperator: !actualOperator.trim() ? "今回の実操作者名を入力してください。" : undefined,
     reason: !reason.trim() ? "変更理由を入力してください。" : undefined,

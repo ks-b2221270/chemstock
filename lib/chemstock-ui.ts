@@ -65,7 +65,7 @@ export function movementAmount(value: string, unit: string, settings: AppSetting
   return rounded > 0 && rounded < 100000000 ? rounded : null;
 }
 
-// 画面で共通に使う判定と書式（#75 で components/chemstock-app.tsx から移した）
+// 画面で共通に使う判定と書式
 export type DqState = "normal" | "warning" | "exceeded";
 export const dqStateFor = (ratio: number, warning: number): DqState => ratio >= 1 ? "exceeded" : ratio >= warning ? "warning" : "normal";
 export const dqLabel: Record<DqState, string> = { normal: "基準内", warning: "接近", exceeded: "基準超過" };
@@ -75,3 +75,11 @@ export const forecastLabel = (value: string) => `${new Date(value).toLocaleDateS
 export const localDateTime = (value: string | Date) => new Date(value).toLocaleString("ja-JP", { year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 /** 履歴の日時。今年なら年を省く */
 export const logTime = (value: string) => { const date = new Date(value); return date.toLocaleString("ja-JP", { ...(date.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}), month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }); };
+
+/** 入出庫日時の入力が範囲外のときのエラー文 */
+export const OCCURRED_AT_ERROR = "入出庫日時は在庫の開始時刻から現在までで入力してください。";
+
+/** 入出庫日時（ミリ秒）が、在庫の開始時刻から現在までに入っているか。登録と記録の編集で使う */
+export function isOccurredAtInRange(time: number, openedAt?: string | null) {
+  return Number.isFinite(time) && time <= Date.now() && time >= new Date(openedAt || 0).getTime();
+}

@@ -59,6 +59,21 @@ npm run dev:local        # ローカル Supabase の接続先と鍵を環境変�
 - ドメイン知識のスキルの正は `.claude/skills/chemstock-domain-knowledge/`。`.agents/skills/` の同名スキルは、そこを指す案内だけにしている。スキル評価の作業用出力（`*-workspace/`）は追跡しない。
 - `docs/` の Office 文書は、チームの元の要件書（`DXプロジェクト_要件定義_非機能要件.docx`・`DXプロジェクト_機能要件一覧.xlsx`）だけを置く。
 
+## 画面のコードの置き場所
+
+画面は URL ごとに 1 つのページと 1 つの部品に分けてある（#58）。
+
+- `app/(app)/`: ログイン後の画面のページ（`page.tsx`）。ページは URL のパラメータを受け取り、`components/screens/` の部品を描画するだけにする
+  - `app/(app)/layout.tsx`: 全画面に共通の外枠（下部タブ・同期の表示・読み込み中・読み込み失敗）と、登録・使用の下書き（`DraftProvider`）
+  - `app/(app)/manage/admin/layout.tsx`: 管理者画面の権限の確認
+- `components/screens/`: 画面ごとの部品（例: `inventory-list-screen.tsx` が `/inventory`）
+- `components/chemstock/`: 画面をまたいで使う部品（見出し・カード・ボタン、ダイアログ、研究室の選択など）と hook（`useScope`・`useCommand`・`useDraft`・`useNow`）
+- `components/chemstock-provider.tsx`: Supabase から読み込んだデータと、保存の処理（RPC）
+- `lib/chemstock-ui.ts`: 画面で共通に使う型・判定・書式
+- `app/chemstock.css`: アプリ画面のスタイル（`cs-` クラスとデザイントークン）
+
+新しい画面は、`components/screens/` に部品を作り、`app/(app)/` のページから描画する。画面の行き来は [画面遷移図](docs/画面遷移図.md) を参照。
+
 ## 検証（CI と同じ内容）
 
 `dxproject-2026`・`main` への PR と `dxproject-2026` への push で、GitHub Actions（`.github/workflows/ci.yml`）が次の 2 つのジョブを実行します（#53）。

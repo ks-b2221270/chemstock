@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Card, ScreenHeader } from "@/components/chemstock/screen-parts";
+import { useNow } from "@/components/chemstock/use-now";
 import { useScope } from "@/components/chemstock/use-scope";
 import { formatAmount } from "@/lib/chemstock-ui";
 
@@ -10,7 +11,8 @@ export function AnalysisScreen() {
   const { data, room, scopedStocks, scopedLogs } = useScope();
   const [analysisDays, setAnalysisDays] = useState("90");
   const roomName = room?.name || "";
-  const cutoff = Date.now() - Number(analysisDays) * 86400000;
+  const now = useNow();
+  const cutoff = now - Number(analysisDays) * 86400000;
   const inRange = scopedLogs.filter((l) => l.status === "active" && new Date(l.occurred_at).getTime() >= cutoff);
   const uses = inRange.filter((l) => l.change_amount < 0);
   const adds = inRange.filter((l) => l.change_amount > 0);

@@ -3,6 +3,7 @@
 import { AlertTriangle } from "lucide-react";
 import { Forecast, Stock, StockLog, formatAmount } from "@/lib/chemstock-ui";
 import { quantityAxis } from "@/lib/stock-chart";
+import { useNow } from "@/components/chemstock/use-now";
 
 const forecastText = (stock: Stock, forecast?: Forecast) => {
   if (stock.low_stock_threshold == null) return "—";
@@ -15,7 +16,7 @@ const forecastText = (stock: Stock, forecast?: Forecast) => {
 };
 
 export function StockTrend({ stock, logs, periodDays, name, roomName, forecast }: { stock: Stock; logs: StockLog[]; periodDays: number; name: string; roomName: string; forecast?: Forecast }) {
-  const now = Date.now();
+  const now = useNow();
   const start = Math.min(now, Math.max(new Date(stock.opened_at).getTime(), now - periodDays * 86400000));
   const active = logs.filter((log) => log.inventory_id === stock.id && log.status === "active")
     .sort((a, b) => a.occurred_at.localeCompare(b.occurred_at));

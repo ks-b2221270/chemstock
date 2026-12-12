@@ -20,7 +20,8 @@
 - アプリ画面のスタイルは `app/chemstock.css` の `cs-` クラスを優先して再利用する。
   新しいクラスも同じファイルに `cs-` 接頭辞で追加する。同じ要素で Tailwind ユーティリティと混ぜない
 - 色・余白・角丸は下のデザイントークンから選ぶ。トークンにない値を足すときは理由を PR に書く
-- `components/chemstock-app.tsx` と `app/chemstock.css` は全画面が共有するので、変更は最小限の差分にする
+- 画面は `components/screens/` に 1 画面 1 ファイルで置き、`app/(app)/` のページから描画する（置き場所は `README.md` の「画面のコードの置き場所」）
+- `app/chemstock.css` と `components/chemstock/` の共有部品は全画面が使うので、変更は最小限の差分にする
 
 ## デザイントークン
 `app/chemstock.css` の `:root` に CSS 変数（`--cs-primary`・`--cs-radius-card` など）として定義してある。スタイルでは色・角丸・余白の値を直接書かず、変数を参照する。
