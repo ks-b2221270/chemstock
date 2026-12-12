@@ -1,5 +1,5 @@
-import { ChemstockApp } from "@/components/chemstock-app";
+import { SolventAddScreen } from "@/components/screens/solvent-add-screen";
 
 export default function Page() {
-  return <ChemstockApp />;
+  return <SolventAddScreen />;
 }

@@ -1,5 +1,5 @@
-import { ChemstockApp } from "@/components/chemstock-app";
+import { AdminMenuScreen } from "@/components/screens/admin-menu-screen";
 
 export default function Page() {
-  return <ChemstockApp />;
+  return <AdminMenuScreen />;
 }
