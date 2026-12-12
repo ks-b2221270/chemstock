@@ -165,3 +165,4 @@ dl.cs-metrics{margin:0}.cs-metrics dt{font-size:12px;color:var(--cs-muted)}.cs-m
 .cs-detail-props .cs-properties{margin-top:0;text-align:center}
 .cs-master-dq{text-align:right;font-size:14px;font-variant-numeric:tabular-nums;flex-shrink:0}.cs-master-dq small{display:block;font-size:12px;color:var(--cs-muted)}
 
+.cs-midway-warning{display:flex;align-items:flex-start;gap:8px;border-left:4px solid var(--cs-warning);background:var(--cs-warning-tint);color:var(--cs-warning-text);font-size:13px;line-height:1.6;padding:10px 12px;margin:0 0 12px}.cs-midway-warning svg{flex:none;margin-top:3px}

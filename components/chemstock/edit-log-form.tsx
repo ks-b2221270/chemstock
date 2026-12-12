@@ -5,6 +5,8 @@ import { useDialog } from "@/components/use-dialog";
 import { useFieldErrors } from "@/components/use-field-errors";
 import { AmountInput } from "@/components/chemstock/amount-input";
 import { ChangeList } from "@/components/chemstock/change-list";
+import { MidwayWarning } from "@/components/chemstock/midway-warning";
+import { useMidwayCheck } from "@/components/chemstock/use-midway-check";
 import { formatAmount, formatSignedAmount, isOccurredAtInRange, localDateTime, movementAmount, OCCURRED_AT_ERROR, type AppSettings, type Stock, type StockLog } from "@/lib/chemstock-ui";
 
 export type EditLogChange = { change: number; operator: string; occurredAt: string; changedByName: string; reason: string };
@@ -25,6 +27,7 @@ export function EditLogForm({ log, stock, name, saving, settings, onCancelRecord
   const amountValid = litres !== null;
   const change = (litres ?? 0) * Math.sign(log.change_amount);
   const after = stock ? Number((stock.amount - log.change_amount + change).toFixed(2)) : 0;
+  const midway = useMidwayCheck(log.id, confirming, { amount: change, occurredAt: Number.isNaN(date.getTime()) ? "" : date.toISOString() });
   const check = form.bind({
     amount: !amountValid ? "0より大きい数量を入力してください。" : stock && after < 0 ? `変更後の残量が負になります（変更後 ${formatAmount(after)}）。` : undefined,
     occurredAt: !isOccurredAtInRange(date.getTime(), stock?.opened_at) ? OCCURRED_AT_ERROR : undefined,
@@ -38,6 +41,6 @@ export function EditLogForm({ log, stock, name, saving, settings, onCancelRecord
       { label: "入出庫日時", before: localDateTime(log.occurred_at), after: localDateTime(date) },
       { label: "記録の実操作者", before: log.operator_name, after: operator.trim() },
       { label: "現在の残量", before: formatAmount(stock.amount), after: formatAmount(after) },
-    ]} /><ChangeList rows={[{ label: "編集する人", after: actualOperator.trim() }, { label: "変更理由", after: reason.trim() }]} /><div className="cs-pair"><button type="button" className="cs-button cs-secondary" disabled={saving} onClick={() => setConfirming(false)}>修正する</button><button type="button" className="cs-button" disabled={saving} onClick={() => { setConfirming(false); onSave({ change, operator: operator.trim(), occurredAt: date.toISOString(), changedByName: actualOperator.trim(), reason: reason.trim() }); }}>変更を保存</button></div></div></div>}</>;
+    ]} /><MidwayWarning check={midway.warning} verb="訂正" loading={midway.loading} failed={midway.failed} /><ChangeList rows={[{ label: "編集する人", after: actualOperator.trim() }, { label: "変更理由", after: reason.trim() }]} /><div className="cs-pair"><button type="button" className="cs-button cs-secondary" disabled={saving} onClick={() => setConfirming(false)}>修正する</button><button type="button" className="cs-button" disabled={saving} onClick={() => { setConfirming(false); onSave({ change, operator: operator.trim(), occurredAt: date.toISOString(), changedByName: actualOperator.trim(), reason: reason.trim() }); }}>変更を保存</button></div></div></div>}</>;
 }
 

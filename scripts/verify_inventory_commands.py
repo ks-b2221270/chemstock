@@ -436,7 +436,43 @@ def main() -> None:
             expect_error(f"set role authenticated; set request.jwt.claim.sub = '{LAB_A}'; "
                          f"select public.usage_analysis('{room_a}', 0)", "INVALID_QUERY")
             expect_error(f"set role anon; select public.usage_analysis('{room_a}', 30)", "permission denied")
-            print("inventory commands: roles, replay, stock, audits, DQ, email outbox and usage analysis verified")
+            # 訂正・取消で途中の残量が負になるかの確認（#101）。保存はしない
+            stock_n = "00000000-0000-0000-0000-000000000203"
+            sql(f"""
+                insert into public.solvents (id, name) values ('00000000-0000-0000-0000-000000000302', 'Midway solvent');
+                insert into public.inventory (id, room_id, solvent_id, amount, opening_amount, opened_at)
+                  values ('{stock_n}', '{room_a}', '00000000-0000-0000-0000-000000000302', 0, 0, now() - interval '10 days');""")
+            def day(n: int) -> str:
+                return sql(f"select (now() - interval '{n} days')::text")
+            add5 = command(LAB_A, "movement", stock_n, {"changeAmount": 5, "operatorName": "S", "occurredAt": day(9)}, 701)["log"]
+            use3 = command(LAB_A, "movement", stock_n, {"changeAmount": -3, "operatorName": "S", "occurredAt": day(5)}, 702)["log"]
+            add4 = command(LAB_A, "movement", stock_n, {"changeAmount": 4, "operatorName": "S", "occurredAt": day(1)}, 703)["log"]
+            # 残量の時系列: 0 → 5 → 2 → 6
+
+            def check(actor: str, log: str, change: float | None = None, at: str | None = None) -> dict:
+                args = f"'{log}'" if change is None else f"'{log}', {change}, '{at}'"
+                return json.loads(sql(f"set role authenticated; set request.jwt.claim.sub = '{actor}'; "
+                                      f"select public.log_change_check({args})"))
+
+            logs_before = sql("select count(*) || ':' || sum(change_amount) from public.inventory_logs")
+            cancelled = check(LAB_A, add5["id"])  # 0 → -3 → 1
+            assert float(cancelled["minBefore"]) == 0 and float(cancelled["minAfter"]) == -3, cancelled
+            assert cancelled["minAfterAt"][:16] == use3["occurred_at"][:16], cancelled
+            lighter = check(LAB_A, use3["id"], -1, use3["occurred_at"])  # 0 → 5 → 4 → 8
+            assert float(lighter["minAfter"]) == 0 and lighter["minAfterAt"] is None, lighter
+            moved_add = check(LAB_A, add4["id"], 4, day(6))  # 0 → 5 → 9 → 6
+            assert float(moved_add["minAfter"]) == 0, moved_add
+            late_add = check(LAB_A, add5["id"], 5, day(2))  # 0 → -3 → 2 → 6
+            assert float(late_add["minAfter"]) == -3, late_add
+            assert check(GLOBAL, add5["id"]) == cancelled
+            assert sql("select count(*) || ':' || sum(change_amount) from public.inventory_logs") == logs_before, "保存しない"
+            assert sql(f"select amount from public.inventory where id = '{stock_n}'") == "6.00"
+            expect_error(f"set role authenticated; set request.jwt.claim.sub = '{LAB_B}'; "
+                         f"select public.log_change_check('{add5['id']}')", "TARGET_NOT_FOUND")
+            expect_error(f"set role authenticated; set request.jwt.claim.sub = '{LAB_A}'; "
+                         f"select public.log_change_check('{add5['id']}', 0, now())", "INVALID_QUERY")
+            expect_error(f"set role anon; select public.log_change_check('{add5['id']}')", "permission denied")
+            print("inventory commands: roles, replay, stock, audits, DQ, email outbox, usage analysis and midway balance check verified")
         finally:
             subprocess.run([pg_ctl, "-D", str(data), "stop", "-m", "immediate"],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)

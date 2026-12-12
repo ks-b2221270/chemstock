@@ -2,7 +2,7 @@
 // Node の型除去で lib/chemstock-ui.ts を直接読み込む（Node 22.18 以上）。実行: npm test
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { formatAmount, formatRatio, formatSignedAmount, isThresholdInput, movementAmount, toLitres } from "../lib/chemstock-ui.ts";
+import { formatAmount, formatRatio, formatSignedAmount, isThresholdInput, makesMidwayNegative, movementAmount, toLitres } from "../lib/chemstock-ui.ts";
 
 const settings = { warningRatio: 0.8, forecastWindowDays: 30, unitGalToL: 3.785, unitTokanToL: 18 };
 
@@ -65,5 +65,18 @@ describe("formatRatio（指定数量の倍率）", () => {
   });
   it("基準に届いていない値を「1.000」と出さない", () => {
     assert.equal(formatRatio(0.99996), "0.999");
+  });
+});
+
+describe("makesMidwayNegative（#101）", () => {
+  it("変更後に途中の残量が負になるときだけ注意する", () => {
+    assert.equal(makesMidwayNegative({ minBefore: 0, minAfter: -3 }), true);
+    assert.equal(makesMidwayNegative({ minBefore: 2, minAfter: 0 }), false);
+    assert.equal(makesMidwayNegative({ minBefore: 5, minAfter: 1 }), false);
+  });
+  it("もともと負の期間があるときは、今より深くなる場合だけ注意する", () => {
+    assert.equal(makesMidwayNegative({ minBefore: -2, minAfter: -2 }), false);
+    assert.equal(makesMidwayNegative({ minBefore: -2, minAfter: -1 }), false);
+    assert.equal(makesMidwayNegative({ minBefore: -2, minAfter: -4 }), true);
   });
 });
