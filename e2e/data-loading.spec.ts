@@ -1,7 +1,10 @@
-// 共通データ（アカウント・研究室・溶媒・在庫・設定・予測）を取り直すきっかけの E2E（#89）。
-// 画面を移っただけでは Supabase に問い合わせず、フォーカスが戻ったときには取り直すことを確かめる。DB は書き換えない。
+// データの取得の E2E。DB は書き換えない。
+// - 共通データを取り直すきっかけ（#89）: 画面を移っただけでは Supabase に問い合わせず、フォーカスが戻ったときには取り直す
+// - 履歴のページング（#90）: 研究室ユーザーとして、件数を区切って続きを読んでも、全件を一度に読んだ結果と同じになる
 import { expect, test, type Page } from "@playwright/test";
-import { LOCAL_ACCOUNTS, LOCAL_PASSWORD } from "../scripts/local-supabase-env.mjs";
+import { createClient } from "@supabase/supabase-js";
+import { LOCAL_ACCOUNTS, LOCAL_PASSWORD, localSupabaseEnv } from "../scripts/local-supabase-env.mjs";
+import { readLogPage } from "../lib/supabase/inventory-logs";
 
 async function loginAsLab(page: Page) {
   await page.goto("/");
@@ -39,4 +42,34 @@ test("画面を移っても共通データを取り直さず、フォーカス�
 
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect.poll(() => requests.filter((path) => path === "/rest/v1/accounts").length, { message: "フォーカスが戻っても取り直していない" }).toBeGreaterThan(0);
+});
+
+test("履歴を件数で区切って続きを読んでも、全件を一度に読んだ結果と同じ順番になる", async () => {
+  const env = localSupabaseEnv();
+  const client = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  const { error: signInError } = await client.auth.signInWithPassword({ email: LOCAL_ACCOUNTS.lab.email, password: LOCAL_PASSWORD });
+  expect(signInError).toBeNull();
+  // RLS で研究室ユーザーには自室の在庫だけが見える
+  const { data: stocks } = await client.from("inventory").select("id").throwOnError();
+  const inventoryIds = (stocks || []).map((stock) => stock.id);
+  const reader = client as unknown as Parameters<typeof readLogPage>[0];
+
+  const all = await readLogPage(reader, { inventoryIds, limit: 1000, withTotal: true });
+  expect(all.hasMore).toBe(false);
+  expect(all.logs.length).toBeGreaterThan(3);
+  expect(all.total).toBe(all.logs.length);
+
+  const paged: string[] = [];
+  let page = await readLogPage(reader, { inventoryIds, limit: 2 });
+  paged.push(...page.logs.map((log) => log.id));
+  while (page.hasMore) {
+    page = await readLogPage(reader, { inventoryIds, limit: 2, after: page.logs[page.logs.length - 1] });
+    paged.push(...page.logs.map((log) => log.id));
+  }
+  expect(paged).toEqual(all.logs.map((log) => log.id));
+  // 新しい順に並んでいる
+  const times = all.logs.map((log) => new Date(log.occurred_at).getTime());
+  expect(times).toEqual([...times].sort((a, b) => b - a));
 });
