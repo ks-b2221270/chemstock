@@ -204,7 +204,7 @@
     <div class="document-header__inner">
       <p class="document-kicker">ChemStock Design Documentation</p>
       <p class="document-title">アーキテクチャ・ディレクトリ設計</p>
-      <p class="document-subtitle">モジュラーモノリスと軽量DDDによる、秋リリース時点の設計方針</p>
+      <p class="document-subtitle">業務ルールを DB の Command RPC に集め、画面は RPC を呼ぶ構成（2026-12-12 改訂・#52）</p>
     </div>
   </header>
 
@@ -213,365 +213,170 @@
       <p class="toc-title">目次</p>
       <ul>
         <li><a href="#decision">1. 採用する構成</a></li>
-        <li><a href="#modular-monolith">2. モジュラーモノリスとは</a></li>
-        <li><a href="#current-state">3. 現状と改善対象</a></li>
-        <li><a href="#overall">4. 全体構成</a></li>
-        <li><a href="#modules">5. モジュール境界</a></li>
-        <li><a href="#ddd">6. DDDの適用範囲</a></li>
-        <li><a href="#directories">7. ディレクトリ構成</a></li>
-        <li><a href="#dependencies">8. 依存ルール</a></li>
-        <li><a href="#flows">9. 処理フロー</a></li>
-        <li><a href="#database">10. DBとの責務分担</a></li>
-        <li><a href="#testing">11. テスト配置</a></li>
-        <li><a href="#migration">12. 段階的な移行</a></li>
-        <li><a href="#rules">13. 判断ルール</a></li>
+        <li><a href="#history">2. 旧設計からの変更</a></li>
+        <li><a href="#overall">3. 全体構成</a></li>
+        <li><a href="#directories">4. ディレクトリ構成</a></li>
+        <li><a href="#flows">5. 処理フロー</a></li>
+        <li><a href="#database">6. DB と画面の責務分担</a></li>
+        <li><a href="#email">7. メール通知</a></li>
+        <li><a href="#environments">8. 環境</a></li>
+        <li><a href="#testing">9. 検証</a></li>
+        <li><a href="#rules">10. 判断ルール</a></li>
       </ul>
     </aside>
 
     <main id="document-content">
-      <p>本書は、<a href="API設計.html">API設計</a>と<a href="実装タスク一覧.html">実装タスク一覧</a>を実装可能なコード構成へ接続するための設計書である。ChemStockは、単一のNext.jsアプリケーションと単一のSupabase/PostgreSQLを維持しながら、業務機能ごとに内部境界を設ける。</p>
+      <p>本書は、ChemStock のコードの置き場所と、業務ルールをどこに書くかを定める。2026-12-10 のアーキテクチャレビュー（A-M3）で、旧版の本書（モジュラーモノリス・<code>modules/</code>・API Route 経由）と実装が違うと指摘された。#52 で、本書を実装に合わせて書き直すと決めた。</p>
 
       <h2 id="decision">1. 採用する構成</h2>
       <div class="decision">
-        <strong>決定：</strong>「モジュラーモノリス + 軽量DDD + Ports and Adapters + 軽量CQRS」を採用する。マイクロサービス、イベントソーシング、全テーブルへのRepository導入は採用しない。
+        <strong>決定：</strong>業務ルールは PostgreSQL の Command RPC（<code>supabase/migrations/</code>）に集める。画面（Next.js のクライアント部品）は Supabase の SDK で RPC を直接呼び、参照は RLS 付きのテーブルか Query RPC から読む。TypeScript 側に業務ルールを二重に書かない。
       </div>
       <table>
-        <thead><tr><th>観点</th><th>採用方針</th><th>理由</th></tr></thead>
+        <thead><tr><th>観点</th><th>方針</th><th>理由</th></tr></thead>
         <tbody>
-          <tr><td>配備</td><td>Next.jsアプリを1つ配備</td><td>4人で運用できる単純さを維持する</td></tr>
-          <tr><td>データベース</td><td>Supabase/PostgreSQLを1つ使用</td><td>入出庫・履歴・監査・通知を同一トランザクションで扱う</td></tr>
-          <tr><td>内部構造</td><td>業務モジュール単位で分割</td><td>担当分担と変更影響を明確にする</td></tr>
-          <tr><td>業務設計</td><td>複雑な機能にDDDを適用</td><td>在庫整合性、権限、指定数量、監査のルールを画面から分離する</td></tr>
-          <tr><td>読み書き</td><td>CommandとQueryを分離</td><td>書き込みは厳密に、一覧・集計は簡潔に実装する</td></tr>
+          <tr><td>配備</td><td>Next.js アプリを 1 つ（Vercel）</td><td>少人数で運用できる単純さを保つ</td></tr>
+          <tr><td>データベース</td><td>Supabase / PostgreSQL を 1 つ</td><td>在庫・履歴・監査・通知を 1 つのトランザクションで扱う</td></tr>
+          <tr><td>書き込み</td><td>Command RPC だけ。テーブルへの直接の書き込みは <code>revoke</code> する</td><td>権限の再確認・行ロック・二重登録の防止・監査を 1 か所で守る</td></tr>
+          <tr><td>読み取り</td><td>RLS 付きのテーブル、または管理者を確かめる Query RPC</td><td>研究室ユーザーに自室以外と指定数量を見せない</td></tr>
+          <tr><td>サーバー側の処理</td><td>ログイン（Server Action）だけ</td><td>API Route の層を持たず、RPC と RLS を境界にする</td></tr>
         </tbody>
       </table>
 
-      <h2 id="modular-monolith">2. モジュラーモノリスとは</h2>
-      <p><strong>はい、本設計はモジュラーモノリスである。</strong>「モノリス」は悪い意味ではなく、配備単位とデータベースが1つであることを表す。「モジュラー」は、その内部で業務境界と依存方向が守られていることを表す。</p>
+      <h2 id="history">2. 旧設計からの変更</h2>
       <table>
-        <thead><tr><th>構成</th><th>配備</th><th>内部境界</th><th>ChemStockでの採否</th></tr></thead>
+        <thead><tr><th>旧版の本書</th><th>現在</th></tr></thead>
         <tbody>
-          <tr><td>層だけのモノリス</td><td>1つ</td><td>機能同士が自由に参照しやすい</td><td>採用しない</td></tr>
-          <tr><td><strong>モジュラーモノリス</strong></td><td>1つ</td><td>業務モジュール単位で公開APIを限定</td><td><strong>採用</strong></td></tr>
-          <tr><td>マイクロサービス</td><td>複数</td><td>ネットワークとDBで物理分離</td><td>現段階では採用しない</td></tr>
+          <tr><td><code>modules/</code>（domain・application・infrastructure・presentation）に分ける</td><td>作らない。業務ルールは Command RPC、画面は <code>components/screens/</code></td></tr>
+          <tr><td><code>app/api/v1</code> の Route Handler を経由する</td><td>経由しない。クライアントから RPC を呼ぶ</td></tr>
+          <tr><td>メール・Webhook・Edge Function は使わない</td><td>指定数量のメール通知の worker として Edge Function を 1 つだけ使う（既定は無効）。業務ルールは置かない</td></tr>
+          <tr><td>画面確認用モード（<code>/preview</code>）</td><td>撤去した（#57）。画面はローカル Supabase のシードで確かめる</td></tr>
         </tbody>
       </table>
-      <p>単に<code>modules/</code>を作るだけではモジュラーモノリスにならない。次の3条件を継続的に守る。</p>
-      <ol>
-        <li>各モジュールが担当する業務とデータを明示する。</li>
-        <li>他モジュールの<code>infrastructure</code>や内部ファイルを直接importしない。</li>
-        <li>画面・Route HandlerからDBへ直接書き込まない。</li>
-      </ol>
+      <p><code>modules/</code> に移すと、在庫不足・権限・指定数量の判定を TypeScript と SQL の両方に持つことになりやすい。これは #57 で外した二重実装と同じ問題なので採らない。</p>
 
-      <h2 id="current-state">3. 現状と改善対象</h2>
-      <table>
-        <thead><tr><th>現状</th><th>リスク</th><th>移行後</th></tr></thead>
-        <tbody>
-          <tr><td>Client Componentから<code>inventory</code>を直接更新</td><td>画面ごとに権限・業務ルールが分散する</td><td>API Routeから入出庫ユースケースを呼ぶ</td></tr>
-          <tr><td>在庫更新後に履歴を別処理で登録</td><td>片方だけ成功し、在庫と履歴が不一致になる</td><td>DB RPCで原子的に更新する</td></tr>
-          <tr><td>超過出庫時に0へ丸める</td><td>実際の差異が失われる</td><td>在庫不足として拒否する</td></tr>
-          <tr><td><code>supabase/setup.sql</code>にDDLを集約</td><td>環境間の変更履歴と再現性を追いにくい</td><td><code>supabase/migrations/</code>を正とする</td></tr>
-          <tr><td>業務ロジックとUIが同じファイル</td><td>単体テストが難しく、再利用時に重複する</td><td>Domain/Applicationへ分離する</td></tr>
-        </tbody>
-      </table>
-
-      <h2 id="overall">4. 全体構成</h2>
+      <h2 id="overall">3. 全体構成</h2>
       <pre class="mermaid"><code>flowchart TB
-    subgraph APP["ChemStock: 1つのNext.js配備単位"]
-      UI["画面 / React Components"]
-      ROUTE["Next.js Route Handlers / Server Adapters"]
-      subgraph MODULES["業務モジュール"]
-        ACCESS["access"]
-        MASTER["master-data"]
-        INVENTORY["inventory"]
-        COMPLIANCE["compliance"]
-        REPORTING["reporting"]
-      end
-      INFRA["Supabase Repositories / RPC Adapters"]
-      UI --> ROUTE
-      ROUTE --> MODULES
-      MODULES --> INFRA
+    subgraph APP["Next.js（Vercel）"]
+      LOGIN["ログイン（Server Action）"]
+      SCREENS["画面 components/screens/"]
+      SHARED["共有部品・hooks components/chemstock/"]
+      SCREENS --> SHARED
     end
-    INFRA --> DB[("1つのPostgreSQL")]
-    DB --> NOTIFY["アプリ内通知一覧 / 未確認バッジ"]</code></pre>
-      <p>指定数量が1.0以上になった場合は、在庫更新と同一トランザクションでアプリ内通知を作成する。メール、Webhook、Edge Functionは使用しない。</p>
+    subgraph DB["Supabase / PostgreSQL"]
+      CMD["Command RPC（inventory_command など）"]
+      QUERY["Query RPC（admin_overview・usage_analysis など）"]
+      TABLES[("テーブル（RLS）")]
+      CMD --> TABLES
+      QUERY --> TABLES
+    end
+    LOGIN --> AUTH["Supabase Auth"]
+    SHARED --> CMD
+    SHARED --> QUERY
+    SHARED --> TABLES
+    WORKER["Edge Function send-notification-emails（任意）"] --> DB</code></pre>
 
-      <h3>モジュール内部の標準構造</h3>
-      <pre class="mermaid"><code>flowchart LR
-    PRESENTATION["Presentation"] --> APPLICATION["Application"]
-    APPLICATION --> DOMAIN["Domain"]
-    INFRASTRUCTURE["Infrastructure"] --> APPLICATION
-    INFRASTRUCTURE --> DOMAIN
-    DOMAIN -.->|"外部依存なし"| PURE["TypeScript標準機能"]</code></pre>
-      <table>
-        <thead><tr><th>層</th><th>責務</th><th>置かないもの</th></tr></thead>
-        <tbody>
-          <tr><td>Domain</td><td>値、状態遷移、業務ポリシー、ドメインエラー</td><td>React、Next.js、Supabaseクライアント</td></tr>
-          <tr><td>Application</td><td>ユースケース、認可判断、トランザクションの要求、Port</td><td>JSX、SQLの詳細、HTTPレスポンス</td></tr>
-          <tr><td>Infrastructure</td><td>Supabase、RPC、Repository実装</td><td>画面表示、業務用語のない汎用処理への過剰抽象化</td></tr>
-          <tr><td>Presentation</td><td>画面部品、フォーム状態、API呼び出し</td><td>直接のDB更新、指定数量の法令値</td></tr>
-        </tbody>
-      </table>
+      <h2 id="directories">4. ディレクトリ構成</h2>
+      <pre><code>app/
+  (app)/            ログイン後の画面のページ。URL のパラメータを受け取り、components/screens/ の部品を描画するだけ
+  actions.ts        ログイン・ログアウトの Server Action
+  chemstock.css     アプリ画面の cs- クラスとデザイントークン
+components/
+  screens/          1 画面 1 ファイルの画面部品
+  chemstock/        画面をまたぐ部品と hooks（use-scope・use-command・use-logs など）
+  chemstock-provider.tsx  共通データ（アカウント・研究室・溶媒・在庫・設定・予測）の取得と Command の実行
+lib/
+  supabase/         Supabase のクライアントと、履歴・分析などの取得関数
+  database.types.ts DB の型定義（npm run db:types で生成。手で書かない）
+  account-login.ts  ログイン ID でのログイン（service role key を使わない）
+supabase/
+  migrations/       スキーマ・RLS・RPC の正。DB の変更は必ずここに足す
+  seed.sql          ローカル Supabase の合成データ
+  functions/        メール通知の worker
+scripts/            DB・Node の検証スクリプト、管理用スクリプト
+e2e/                Playwright の E2E と画面比較</code></pre>
+      <p>詳しい置き場所は README の「画面のコードの置き場所」を正とする。</p>
 
-      <h2 id="modules">5. モジュール境界</h2>
-      <table>
-        <thead><tr><th>モジュール</th><th>主な責務</th><th>主に扱うデータ</th><th>代表ユースケース</th></tr></thead>
-        <tbody>
-          <tr>
-            <td><code>access</code></td>
-            <td>ログイン主体、role、所属室、閲覧・操作スコープ</td>
-            <td><code>accounts</code></td>
-            <td>現在のActor取得、部屋スコープ判定</td>
-          </tr>
-          <tr>
-            <td><code>master-data</code></td>
-            <td>研究室・溶媒庫、溶媒マスター、法令値、基準単位</td>
-            <td><code>rooms</code>、<code>solvents</code></td>
-            <td>溶媒参照、マスター更新、部屋種別判定</td>
-          </tr>
-          <tr>
-            <td><code>inventory</code></td>
-            <td>現在庫、入出庫、取消、訂正、下限、利用停止</td>
-            <td><code>inventory</code>、<code>inventory_logs</code></td>
-            <td>入出庫登録、履歴取消・訂正、下限変更</td>
-          </tr>
-          <tr>
-            <td><code>compliance</code></td>
-            <td>指定数量倍率、警告判定、通知状態、関連設定</td>
-            <td><code>notifications</code>、<code>settings</code></td>
-            <td>倍率取得、通知生成、確認・対応済み化</td>
-          </tr>
-          <tr>
-            <td><code>reporting</code></td>
-            <td>在庫推移、ダッシュボード、欠品予測の参照モデル</td>
-            <td>他モジュールの読み取り結果</td>
-            <td>残量推移取得、下限到達目安取得</td>
-          </tr>
-        </tbody>
-      </table>
-      <div class="note">
-        <strong>監査ログの扱い：</strong><code>operation_audits</code>は複数モジュールから利用する追記専用ストレージとする。ただし、監査を必要とするか、どのbefore/afterと理由を残すかは各ユースケースが決める。独立した「万能監査サービス」に業務判断を集めない。
-      </div>
-
-      <h3>モジュール間の連携</h3>
+      <h2 id="flows">5. 処理フロー</h2>
+      <h3>書き込み（Command）</h3>
+      <ol>
+        <li>画面が <code>useCommand()</code> から <code>inventory_command</code> などの RPC を、再送キー（idempotency key）付きで呼ぶ。</li>
+        <li>RPC は 1 つのトランザクションで次を行う。
+          <ul>
+            <li><code>auth.uid()</code> から所属とロールをもう一度確かめる</li>
+            <li>対象の行をロックする（<code>for update</code>）</li>
+            <li>再送キーで二重登録を防ぐ</li>
+            <li>在庫・履歴・監査ログ・通知を同時に更新する</li>
+          </ul>
+        </li>
+        <li>失敗は決まったエラーコード（<code>INSUFFICIENT_STOCK</code> など）で返す。画面は対応表で日本語の文に変え、表にないものは汎用の文にする（<code>lib/error-messages.ts</code>）。</li>
+        <li>成功したら共通データを取り直す。</li>
+      </ol>
+      <h3>読み取り（Query）</h3>
       <ul>
-        <li><code>inventory</code>は溶媒の法令値を直接更新しない。必要な参照値だけを<code>master-data</code>の公開Queryから受け取る。</li>
-        <li><code>compliance</code>は在庫テーブルを自由に更新しない。在庫変更後の判定要求、または専用の集計Queryを使う。</li>
-        <li><code>reporting</code>は読み取り専用とし、在庫状態を変更しない。</li>
-        <li>モジュール間ではEntityそのものではなく、ID・Command・DTO・公開されたQuery結果を受け渡す。</li>
+        <li>共通データは、ログイン後・Command の後・フォーカスが戻ったときにだけ取り直す。画面を移っただけでは取り直さない。</li>
+        <li>履歴は画面ごとに必要な分だけ取る。入出庫履歴は件数で区切り（「さらに表示」）、グラフは選んだ在庫・期間だけ、分析は集計 RPC から受け取る。全履歴は読まない。</li>
+        <li>指定数量・全室の集計・通知は、DB 内でも管理者であることを確かめる Query RPC から取る。研究室ユーザーには返さない。</li>
       </ul>
 
-      <h2 id="ddd">6. DDDの適用範囲</h2>
-      <h3>DDDを強く適用する部分</h3>
+      <h2 id="database">6. DB と画面の責務分担</h2>
       <table>
-        <thead><tr><th>対象</th><th>モデル</th><th>守るルール</th></tr></thead>
+        <thead><tr><th>責務</th><th>画面（TypeScript）</th><th>DB（PostgreSQL）</th></tr></thead>
         <tbody>
-          <tr><td>在庫</td><td><code>InventoryStock</code>、<code>Quantity</code>、<code>Movement</code></td><td>負数禁止、利用停止中の操作禁止、基準単位、原子的な履歴保存</td></tr>
-          <tr><td>取消・訂正</td><td><code>Cancellation</code>、<code>Correction</code></td><td>物理削除禁止、理由必須、before/after監査、負数化拒否</td></tr>
-          <tr><td>権限</td><td><code>Actor</code>、<code>Role</code>、<code>RoomScope</code></td><td>研究室は自室のみ、指定数量情報は管理者のみ</td></tr>
-          <tr><td>指定数量</td><td><code>DesignatedQuantityRatio</code>、<code>WarningPolicy</code></td><td>溶媒庫単位、DBの指定数量を正とする、警告倍率と法令基準を区別</td></tr>
-          <tr><td>通知</td><td><code>NotificationStatus</code></td><td>重複抑制、未確認→確認済→対応済、管理スコープ</td></tr>
-        </tbody>
-      </table>
-
-      <h3>簡潔に実装する部分</h3>
-      <p>溶媒一覧、部屋一覧、履歴一覧、ダッシュボード集計などの参照処理は、必ずしもEntityを復元しない。ApplicationのQuery Serviceが用途別DTOを返す軽量CQRSとする。</p>
-
-      <h3>共通言語</h3>
-      <table>
-        <thead><tr><th>業務用語</th><th>コード上の標準名</th><th>注意点</th></tr></thead>
-        <tbody>
-          <tr><td>実操作者</td><td><code>operatorName</code></td><td>共有ログインのアカウントとは別。手入力必須</td></tr>
-          <tr><td>ログイン主体</td><td><code>actor</code></td><td>認証、role、roomスコープを持つ</td></tr>
-          <tr><td>入庫・使用</td><td><code>movement</code></td><td>符号をUI任せにせず種別と数量で表現する</td></tr>
-          <tr><td>利用停止</td><td><code>deactivate</code></td><td>削除ではない</td></tr>
-          <tr><td>指定数量倍率</td><td><code>designatedQuantityRatio</code></td><td><code>warningRatio</code>とは別概念</td></tr>
-        </tbody>
-      </table>
-
-      <h2 id="directories">7. ディレクトリ構成</h2>
-      <p>既存の<code>app/</code>を一括で<code>src/</code>へ移動しない。ルート直下に<code>modules/</code>を追加し、新しいAPIとユースケースから段階的に移す。</p>
-      <pre><code>chemstock/
-├── app/                              # Next.jsのルート／HTTPアダプター
-│   ├── (auth)/                       # URLに影響しない認証系Route Group
-│   ├── (app)/                        # ログイン後画面
-│   │   ├── inventory/
-│   │   └── admin/
-│   └── api/
-│       └── v1/
-│           ├── inventories/
-│           │   └── [inventoryId]/
-│           │       └── movements/route.ts
-│           ├── inventory-logs/
-│           └── admin/
-│
-├── modules/
-│   ├── inventory/
-│   │   ├── domain/
-│   │   │   ├── inventory-stock.ts
-│   │   │   ├── quantity.ts
-│   │   │   ├── movement.ts
-│   │   │   ├── policies.ts
-│   │   │   └── errors.ts
-│   │   ├── application/
-│   │   │   ├── commands/
-│   │   │   │   ├── register-movement.ts
-│   │   │   │   ├── cancel-movement.ts
-│   │   │   │   └── correct-movement.ts
-│   │   │   ├── queries/
-│   │   │   ├── ports/
-│   │   │   │   ├── inventory-command-repository.ts
-│   │   │   │   └── inventory-query-repository.ts
-│   │   │   └── dto.ts
-│   │   ├── infrastructure/
-│   │   │   └── supabase/
-│   │   │       ├── inventory-command-repository.ts
-│   │   │       └── inventory-query-repository.ts
-│   │   ├── presentation/
-│   │   │   ├── components/
-│   │   │   └── hooks/
-│   │   └── index.ts                  # モジュールの公開面だけをexport
-│   ├── access/
-│   ├── master-data/
-│   ├── compliance/
-│   └── reporting/
-│
-├── shared/                           # 最小限の横断要素のみ
-│   ├── domain/                       # Result、共通ID型など
-│   ├── application/                  # Clock、RequestIdなど
-│   ├── infrastructure/               # 監査追記アダプターなど
-│   └── presentation/                 # 業務知識を持たない共通UI
-│
-├── lib/
-│   ├── api/                          # 認証、入力検証、HTTP応答変換
-│   ├── composition/                  # Use CaseとRepositoryの組み立て
-│   └── supabase/                     # browser/server client生成
-│
-├── supabase/
-│   ├── migrations/                   # DDL、RLS、PostgreSQL RPC
-│   ├── tests/                        # DB関数・RLSテスト
-│   └── seed.sql
-│
-└── tests/
-    └── e2e/</code></pre>
-
-      <h3>配置判断</h3>
-      <table>
-        <thead><tr><th>コード</th><th>配置先</th><th>例</th></tr></thead>
-        <tbody>
-          <tr><td>業務ルールを表す純粋関数・型</td><td><code>modules/*/domain</code></td><td>在庫不足判定、通知状態遷移</td></tr>
-          <tr><td>ユーザー操作として名前が付く処理</td><td><code>modules/*/application</code></td><td>入出庫登録、履歴取消</td></tr>
-          <tr><td>Supabase・RPC固有処理</td><td><code>modules/*/infrastructure</code></td><td><code>supabase.rpc()</code></td></tr>
-          <tr><td>画面固有のReact部品</td><td><code>modules/*/presentation</code></td><td>入出庫フォーム、通知一覧</td></tr>
-          <tr><td>URL・HTTP変換</td><td><code>app/api</code></td><td>入力JSON→Command、Result→Response</td></tr>
-          <tr><td>複数機能で見た目だけ共通</td><td><code>components/ui</code>または<code>shared/presentation</code></td><td>Button、Dialog</td></tr>
-        </tbody>
-      </table>
-
-      <h2 id="dependencies">8. 依存ルール</h2>
-      <h3>許可する依存</h3>
-      <ul>
-        <li><span class="label">OK</span><code>app/api</code> → モジュールの公開Application API</li>
-        <li><span class="label">OK</span><code>presentation</code> → <code>application</code>のDTO・Command型</li>
-        <li><span class="label">OK</span><code>application</code> → <code>domain</code>とApplication Port</li>
-        <li><span class="label">OK</span><code>infrastructure</code> → Application PortとDomain型</li>
-        <li><span class="label">OK</span>モジュール間 → 相手モジュールの<code>index.ts</code>で公開された型・Query</li>
-      </ul>
-      <h3>禁止する依存</h3>
-      <ul>
-        <li><span class="label label--avoid">禁止</span>Client Component → <code>supabase.from(...).update/insert/delete</code></li>
-        <li><span class="label label--avoid">禁止</span>Domain → React、Next.js、Supabase</li>
-        <li><span class="label label--avoid">禁止</span>あるモジュール → 別モジュールの<code>infrastructure</code></li>
-        <li><span class="label label--avoid">禁止</span>Repositoryをテーブル単位で作ること</li>
-        <li><span class="label label--avoid">禁止</span><code>shared/</code>を何でも置ける場所にすること</li>
-        <li><span class="label label--avoid">禁止</span>法令値、role、状態値を画面コードへ重複してハードコードすること</li>
-      </ul>
-      <p>依存ルールはコードレビューだけに頼らず、基盤安定後にESLintのimport制約で自動検査する。</p>
-
-      <h2 id="flows">9. 処理フロー</h2>
-      <h3>入出庫Command</h3>
-      <pre class="mermaid"><code>sequenceDiagram
-    actor User as 利用者
-    participant UI as 入出庫画面
-    participant API as Route Handler
-    participant Auth as Access Module
-    participant UC as RegisterMovement
-    participant Repo as Inventory Command Port
-    participant RPC as PostgreSQL RPC
-    participant DB as Database
-    User->>UI: 数量・実操作者名を入力
-    UI->>API: POST movement + Idempotency-Key
-    API->>Auth: セッションとroomスコープ取得
-    API->>UC: CommandとActorを渡す
-    UC->>UC: 入力・権限・業務前提を検証
-    UC->>Repo: registerMovement
-    Repo->>RPC: セッション付きでRPC実行
-    RPC->>DB: 指定数量用の共通ロックを取得
-    RPC->>DB: 再送キーを確保・照合（同一要求なら保存結果）
-    RPC->>DB: 在庫行ロック・在庫更新（トリガーで全室再判定）・履歴追加
-    RPC->>DB: 成功結果を同じトランザクションに保存
-    DB-->>RPC: 更新結果
-    RPC-->>Repo: Result
-    Repo-->>UC: Result
-    UC-->>API: DTOまたはDomain Error
-    API-->>UI: HTTP Response</code></pre>
-      <p>Route HandlerはHTTP変換に限定し、在庫不足や操作可能範囲などの判断を持たない。DB RPCは行ロック、制約、原子性を保証する。指定数量に影響するCommandは共通ロック、再送キー、対象行の順に取得し、異なる研究室からの同時更新も順番に合算・通知判定する。すべての状態変更Commandで再送キーと入力をDB内で照合する。</p>
-
-      <h3>Query</h3>
-      <p>一覧・詳細・グラフはQuery Serviceから用途別DTOを返す。書き込み用Aggregateを毎回復元する必要はない。研究室別の直接参照にはRLSを通し、指定数量の全室集計・通知・法令値はDB内でも管理者を確認するQuery RPCから取得する。研究室ユーザーへ指定数量関連フィールドを返さない。</p>
-
-      <h2 id="database">10. DBとの責務分担</h2>
-      <table>
-        <thead><tr><th>責務</th><th>TypeScript側</th><th>PostgreSQL側</th></tr></thead>
-        <tbody>
-          <tr><td>入力表現</td><td>Command、値オブジェクト、形式検証</td><td>型、NOT NULL、CHECK制約</td></tr>
-          <tr><td>認可</td><td>ユースケース実行可否と返却項目</td><td>表・列権限、研究室別SELECTのRLS、権限付きRPC内での<code>auth.uid()</code>による所属・ロール再確認</td></tr>
-          <tr><td>在庫整合性</td><td>在庫不足などをDomain Errorとして表現</td><td>行ロック、負数防止、同一トランザクション</td></tr>
-          <tr><td>履歴・監査</td><td>必要な理由・before/afterを要求</td><td>在庫・履歴・監査を原子的に保存</td></tr>
-          <tr><td>指定数量</td><td>管理者向けユースケースと表示文脈</td><td>共通ロック取得後の全室合算、重複通知抑止</td></tr>
-          <tr><td>アプリ内通知</td><td>管理者向け表示、未確認件数、状態遷移</td><td>超過判定と通知作成を同一トランザクションで実行</td></tr>
+          <tr><td>入力</td><td>形式の検査と欄ごとのエラー表示（<code>form-rules.ts</code>）</td><td>型・NOT NULL・CHECK 制約。RPC 内でもう一度検査する</td></tr>
+          <tr><td>認可</td><td>表示の出し分け（管理者だけの画面など）</td><td>RLS、列・関数の権限、RPC 内での所属・ロールの再確認</td></tr>
+          <tr><td>在庫の整合性</td><td>確認画面で更新後の残量を見せる</td><td>行ロック、負数の防止、1 つのトランザクション</td></tr>
+          <tr><td>履歴・監査</td><td>理由・操作者名の入力を求める（操作者名は手入力）</td><td>在庫・履歴・監査をまとめて保存。物理削除しない</td></tr>
+          <tr><td>指定数量</td><td>管理者向けの表示</td><td>全室の合算、倍率の計算、通知の作成。値は DB を正とする</td></tr>
         </tbody>
       </table>
       <div class="warning">
-        <strong>重要：</strong>PostgreSQLのRPC定義は<code>supabase/migrations/</code>へ置く。公開RPCは<code>SECURITY INVOKER</code>、権限昇格する実装と全室集計ビューはData API非公開の<code>private</code>スキーマに置き、実装内でも認可する。直接DMLと不要なSELECT・EXECUTEを取り消す。ユーザーAPIでservice roleを使ってRLSを迂回しない。指定数量通知のための外部メール基盤は設けない。
+        <strong>重要：</strong>公開する RPC は <code>security invoker</code> を基本とし、権限を上げる処理は Data API に出さない <code>private</code> スキーマに置いて <code>search_path = ''</code> にする。Web アプリの実行環境では service role key を使わない（#98）。
       </div>
 
-      <h2 id="testing">11. テスト配置</h2>
+      <h2 id="email">7. メール通知</h2>
+      <p>指定数量の通知メールは、Edge Function <code>send-notification-emails</code> が送信キューを処理して送る。既定では無効で、機関が有効にしたときだけ動く。</p>
+      <ul>
+        <li>Edge Function には業務ルールを置かない。送る内容とキューは DB（<code>email_worker_claim</code> など）が決める。</li>
+        <li>手順は <code>supabase/README.md</code> と <a href="指定数量メール通知設計案.md">指定数量メール通知設計案</a> を参照する。</li>
+      </ul>
+
+      <h2 id="environments">8. 環境</h2>
       <table>
-        <thead><tr><th>種類</th><th>配置</th><th>主な対象</th></tr></thead>
+        <thead><tr><th></th><th>ローカル</th><th>検証環境</th><th>本番</th></tr></thead>
         <tbody>
-          <tr><td>Domain単体</td><td><code>modules/*/domain/*.test.ts</code></td><td>数量、状態遷移、指定数量判定</td></tr>
-          <tr><td>Application単体</td><td><code>modules/*/application/*.test.ts</code></td><td>Fake Portを使った認可、エラー変換、監査要求</td></tr>
-          <tr><td>DB統合</td><td><code>supabase/tests/</code></td><td>RPC原子性、異なる研究室の同時入庫と通知の競合、CHECK、RLS・列権限・関数EXECUTEのマトリクス</td></tr>
-          <tr><td>API統合</td><td>Route/APIテスト</td><td>認証、入力検証、エラーコード、非公開フィールド</td></tr>
-          <tr><td>E2E</td><td><code>tests/e2e/</code></td><td>スマホ幅の主要フロー、取消、通知、管理者スコープ</td></tr>
+          <tr><td>Supabase</td><td><code>supabase start</code> ＋シード</td><td>共有の開発用プロジェクト</td><td>運用開始時に新しく作る</td></tr>
+          <tr><td>アプリ</td><td><code>npm run dev:local</code></td><td>今の Vercel プロジェクト（<code>dxproject-2026</code> から）</td><td>別の Vercel プロジェクト（<code>main</code> から）</td></tr>
         </tbody>
       </table>
+      <p>詳しくは README の「環境」を正とする。</p>
 
-      <h2 id="migration">12. 段階的な移行</h2>
-      <ol>
-        <li><strong>基盤：</strong><code>modules/</code>、テスト基盤、マイグレーション、共通HTTP応答を追加する。</li>
-        <li><strong>最初の縦切り：</strong>入出庫のDomain/Application/Infrastructure/APIを作り、既存画面の送信先だけをAPIへ変更する。</li>
-        <li><strong>監査：</strong>取消・訂正・下限変更・利用停止を同じ境界へ移す。</li>
-        <li><strong>指定数量：</strong>Complianceモジュール、超過時のアプリ内通知、未確認バッジを追加する。</li>
-        <li><strong>参照処理：</strong>一覧・詳細・推移をQuery Serviceへ段階移行する。</li>
-        <li><strong>整理：</strong>直接DB更新が残っていないことを確認し、<code>setup.sql</code>をマイグレーションへ一本化する。</li>
-      </ol>
-      <p>既存URLと画面遷移は維持する。一括改修ではなく、ユースケース単位でE2Eテストを通しながら置き換える。</p>
-
-      <h2 id="rules">13. 判断ルール</h2>
+      <h2 id="testing">9. 検証</h2>
       <table>
-        <thead><tr><th>迷ったときの質問</th><th>Yesの場合</th></tr></thead>
+        <thead><tr><th>種類</th><th>置き場所・コマンド</th><th>主な対象</th></tr></thead>
         <tbody>
-          <tr><td>この処理には業務上の不変条件があるか</td><td>Domainへ置く</td></tr>
-          <tr><td>利用者の操作として名前を付けられるか</td><td>Application Use Caseへ置く</td></tr>
-          <tr><td>Supabaseや外部サービス固有か</td><td>Infrastructureへ置く</td></tr>
-          <tr><td>HTTPや画面表示だけの関心事か</td><td>appまたはPresentationへ置く</td></tr>
-          <tr><td>複数モジュールで本当に同じ意味か</td><td>初めてshared化を検討する</td></tr>
-          <tr><td>1つのDBトランザクションが必要か</td><td>Command PortとDB RPCの境界を設計する</td></tr>
+          <tr><td>DB</td><td><code>npm run verify:db</code>（<code>scripts/verify_*.py</code>）</td><td>スキーマ、RPC の原子性・権限・エラー、RLS、旧版からの移行</td></tr>
+          <tr><td>型</td><td><code>npm run db:types:check</code></td><td>DB の型定義がマイグレーションと一致するか</td></tr>
+          <tr><td>単体</td><td><code>npm test</code>（<code>tests/</code>）</td><td>エラー文の変換などの純粋な関数</td></tr>
+          <tr><td>ローカル Supabase</td><td><code>npm run verify:local</code>・<code>verify:auth-migration</code></td><td>3 ロールのログインと在庫の操作、Auth のメールアドレスの移行</td></tr>
+          <tr><td>E2E</td><td><code>npm run e2e</code>・<code>e2e:screens</code>・<code>e2e:bulk</code></td><td>画面からの操作、375px の画面比較、履歴 1 万件での読み込み件数</td></tr>
         </tbody>
       </table>
-      <p>関連資料：<a href="ER図.md">ER図</a>、<a href="API設計.html">API設計</a>、<a href="実装タスク一覧.html">実装タスク一覧</a>、<a href="開発準備・リリース計画.html">開発準備・リリース計画</a></p>
+      <p>どれも CI で実行する。</p>
+
+      <h2 id="rules">10. 判断ルール</h2>
+      <table>
+        <thead><tr><th>迷ったときの質問</th><th>Yes の場合</th></tr></thead>
+        <tbody>
+          <tr><td>データを書き換えるか</td><td>Command RPC にする。マイグレーションと検証スクリプト（<code>scripts/verify_inventory_commands.py</code> など）をセットで足す</td></tr>
+          <tr><td>業務上の決まり（在庫不足・権限・指定数量）か</td><td>RPC に置く。画面は結果を表示するだけで、同じ判定を書かない</td></tr>
+          <tr><td>全室の集計や管理者だけのデータを読むか</td><td>管理者を確かめる Query RPC にする</td></tr>
+          <tr><td>多くの行を読むか</td><td>件数で区切るか、DB で集計してから返す</td></tr>
+          <tr><td>表示だけの関心事か</td><td><code>components/screens/</code> か <code>components/chemstock/</code> に置く</td></tr>
+          <tr><td>複数の画面で使うか</td><td><code>components/chemstock/</code> に置き、変更は最小限の差分にする</td></tr>
+        </tbody>
+      </table>
+      <p>関連資料：<a href="ER図.md">ER図</a>、<a href="UI案.md">UI案</a>、<a href="開発準備・リリース計画.html">開発準備・リリース計画</a>、<a href="reviews/2026-12-10-アーキテクチャレビュー.md">アーキテクチャレビュー</a></p>
     </main>
   </div>
 
