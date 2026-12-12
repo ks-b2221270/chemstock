@@ -1,6 +1,7 @@
 // ローカル Supabase（シード投入済み）に対して、実際にログインして画面を確かめる E2E テスト（#57・#74）。
 // - flows: 在庫の操作を画面から実行する（npm run e2e）。データを書き換える
 // - screens: 全画面を幅 375px で撮り、基準の画像と比べる（npm run e2e:screens）。読み取りだけ
+// - bulk: 履歴 1 万件の DB で、画面を移るときに読む履歴の件数を数える（npm run e2e:bulk）。読み取りだけ
 // 使い方は README の「画面を確認する」を参照。CI でも同じものを流す。
 import { defineConfig } from "@playwright/test";
 
@@ -31,6 +32,8 @@ export default defineConfig({
   projects: [
     { name: "flows", testMatch: ["data-loading.spec.ts", "seed-operations.spec.ts"] },
     { name: "screens", testMatch: "screens.spec.ts" },
+    // 履歴 1 万件を足した DB で、画面を移るときに読む履歴の件数を数える（npm run e2e:bulk。先に db:local:bulk-logs）
+    { name: "bulk", testMatch: "bulk-logs.spec.ts" },
   ],
   webServer: {
     // ローカル Supabase の接続先と鍵を環境変数で渡して next dev を起動する（.env* は読まない）
