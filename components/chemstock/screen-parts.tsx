@@ -5,16 +5,16 @@ import { usePathname } from "next/navigation";
 import { ArrowLeft, ChevronRight, Home } from "lucide-react";
 
 // 戻るリンクに書く行き先の画面名
-export const BACK_LABELS: Record<string, string> = { "/protected": "ホーム", "/inventory": "在庫一覧", "/inventory/list": "在庫一覧", "/inventory/adjust": "登録・使用", "/inventory/history": "入出庫履歴", "/inventory/action/add": "数量入力", "/graph": "残量推移", "/manage": "管理", "/manage/admin": "管理者画面", "/manage/types": "研究室で使う溶媒" };
+export const BACK_LABELS: Record<string, string> = { "/home": "ホーム", "/inventory": "在庫一覧", "/inventory/adjust": "登録・使用", "/inventory/history": "入出庫履歴", "/inventory/action/add": "数量入力", "/graph": "残量推移", "/manage": "管理", "/manage/admin": "管理者画面", "/manage/types": "研究室で使う溶媒" };
 
 const backLabel = (target: string) => target.startsWith("/inventory/detail/") ? "詳細情報" : BACK_LABELS[target.split("?")[0]] || "前の画面";
 
 /** 画面見出し。ホーム以外ではホームへのリンク、back を渡すと「〇〇に戻る」を出す */
 export function ScreenHeader({ title, back, action }: { title: string; back?: string; action?: React.ReactNode }) {
   const pathname = usePathname();
-  const isHome = pathname === "/protected" || pathname === "/home";
+  const isHome = pathname === "/home";
   return <>
-    <header className="cs-header"><div className="cs-header-row"><h1>{title}</h1><div className="cs-header-actions">{action}{!isHome && <Link href={"/protected"} aria-label="ホームへ"><Home size={21} /></Link>}</div></div></header>
+    <header className="cs-header"><div className="cs-header-row"><h1>{title}</h1><div className="cs-header-actions">{action}{!isHome && <Link href="/home" aria-label="ホームへ"><Home size={21} /></Link>}</div></div></header>
     {back && <Link className="cs-back" href={back}><ArrowLeft size={16} />{backLabel(back)}に戻る</Link>}
   </>;
 }
