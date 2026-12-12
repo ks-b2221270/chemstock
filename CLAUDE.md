@@ -6,6 +6,7 @@
 ## 最初に読むもの
 - ドメイン知識と業務ルール: `.claude/skills/chemstock-domain-knowledge/SKILL.md`（実装・設計の前に必ず読む）
 - 画面とデザイン: `docs/UI案.md` / データモデル: `docs/ER図.md` / 拡張の目的: `docs/DX構想.md`
+- 構成と業務ルールの置き場所: `docs/アーキテクチャ・ディレクトリ設計.html`（業務ルールは DB の Command RPC に置き、画面は RPC を呼ぶ）/ 環境: `README.md` の「環境」
 - 実装の現状は計画書ではなく、今のコードと `README.md` で確認する
 
 ## 技術スタック
