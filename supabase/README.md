@@ -10,8 +10,11 @@
 - `migrations/20260929050000_email_delivery.sql`：指定数量超過メールの配送記録、ワーカーRPC、管理者向け配送状態。初期状態では送信を無効にします。
 - `migrations/20261003000000_release_queries.sql`：換算・予測設定の限定Queryと、研究室権限に従う欠品予測Query。
 - `migrations/20261003010000_release_management.sql`：管理対象の追加・再開、管理者向けマスタ・設定Query、全体管理者の監査付きCommand。
+- `migrations/20261208000000_legacy_inventory_logs.sql`：旧版から移した履歴を保存する `legacy_inventory_logs`。既存の在庫閲覧権限に従って読めます。
+- `migrations/20261212000000_usage_analysis.sql`：利用履歴分析の集計Query（#91）。研究室と期間で絞り、呼び出したアカウントのRLSのまま数えます。
+- `migrations/20261212010000_log_change_check.sql`：訂正・取消の前後で途中の残量の最小値を返すQuery（#101）。確認画面の注意に使います。
 
-実Supabase環境への適用とAuth・Data APIを通した動作確認は未実施です。現在のアプリは上記8つのマイグレーションを前提とします。
+実Supabase環境への適用とAuth・Data APIを通した動作確認は未実施です。現在のアプリは上記のマイグレーションすべてを前提とします。
 
 `seed.sql` はローカル開発用の合成データです。`supabase start`（初回）と `supabase db reset` のときだけ投入され、`db push` では投入されません。使い方はリポジトリ直下の README の「画面を確認する」を参照してください。
 
@@ -20,7 +23,7 @@
 ## 旧DBから空のDXプロジェクトに移す
 
 1. 旧DBの4表（`rooms`、`solvents`、`inventory`、`inventory_logs`）を確認し、旧版の数量がLであること、各部屋の在庫を現行の溶媒庫合算に含めてよいことを確認します。旧版に物理的な「溶媒庫」や合算対象外の部屋がある場合は、切り替え前に現物と照合します。
-2. 別の空のSupabaseプロジェクトへ、上の8件と `20261208000000_legacy_inventory_logs.sql` を適用します。CLIを使う場合は接続先と `db push --remote --dry-run` の一覧を確認します。
+2. 別の空のSupabaseプロジェクトへ、`supabase/migrations/` のマイグレーションをすべてファイル名の順に適用します。CLIを使う場合は接続先と `db push --remote --dry-run` の一覧を確認します。
 3. 旧DBのSQL Editorで [export.sql](legacy/export.sql) を実行し、1行の結果をヘッダー付きCSVで保存します。CSVには操作者名を含む履歴が入っています。アクセスを管理できる場所に保存します。
 4. 移行先Dashboardの **Connect → Session pooler** から、パスワードを除いた接続URLを取得します。ホストとユーザー名に含まれるプロジェクトを確認し、リポジトリ直下で次を実行します。
 
@@ -45,7 +48,7 @@
    ```
 
    既定ではトランザクション末尾に `ROLLBACK` し、件数を確認できます。旧テーブルの排他ロックを取るため、この確認も利用停止中に行います。新旧の件数が一致することを確認し、適用時のみ `-v apply=true` を加えます。旧4表の原本は、アプリからアクセスできない `chemstock_legacy` に保持します。
-3. 確定後、旧4表と新テーブルを比較し、スキーマとデータの適用を確認します。この手順は `psql` を使うため、適用確認後にSupabase CLIの `migration repair --status applied` で、スクリプトが実行した9件を履歴へ登録します。次の `db push` より先に済ませます。
+3. 確定後、旧4表と新テーブルを比較し、スキーマとデータの適用を確認します。この手順は `psql` を使うため、適用確認後にSupabase CLIの `migration repair --status applied` で、スクリプトが実行した9件（`20261208000000_legacy_inventory_logs.sql` まで）を履歴へ登録します。次の `db push` より先に済ませます。登録後、`db push --dry-run` で残りのマイグレーション（`20261212000000_usage_analysis.sql` 以降）だけが一覧に出ることを確かめてから `db push` で適用します。
 4. 承認済みの割り当てに基づいて既存AuthのUUIDを `accounts` に登録します。新版アプリを同じSupabaseプロジェクトへ接続し、ログイン・閲覧範囲・新規入出庫を確認してから利用を再開します。メール有効化前に、旧版の「溶媒庫」行も含めて集計対象と指定数量を確認します。
 
 ## ローカルでの検証
