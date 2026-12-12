@@ -4,21 +4,22 @@ import Link from "next/link";
 import { AlertTriangle, Bell, CalendarClock, ChevronRight, Plus, Search } from "lucide-react";
 import { DqIcon } from "@/components/chemstock/dq-icon";
 import { Card, ScreenHeader } from "@/components/chemstock/screen-parts";
+import { useNow } from "@/components/chemstock/use-now";
 import { useScope } from "@/components/chemstock/use-scope";
 import { dqLabel, dqStateFor, formatAmount, formatRatio, type Forecast, type Stock } from "@/lib/chemstock-ui";
-import "@/app/chemstock.css";
 
 // ホームのお知らせに出す予測の範囲。発注から納品までの期間（1〜2週間程度を想定）に余裕を持たせた日数。
 const HOME_FORECAST_DAYS = 30;
 
-/** ホーム（/home）。ほかの画面は components/screens/ に分けた（#77〜#79）。ホームの移動とこのファイルの削除は #80 */
-export function ChemstockApp() {
+/** ホーム（/home）。研究室の在庫の状況と、管理者には指定数量の状態を出す */
+export function HomeScreen() {
   const { data, room, scopedStocks, namedStock, canAdmin, unreadCount } = useScope();
   const dqOverview = canAdmin ? data.adminOverview : null;
   const dqWarning = data.adminManagement?.warningRatio ?? data.adminOverview?.warningRatio ?? 0.8;
   const forecastFor = (stock: Stock): Forecast | undefined => data.forecasts.find((item) => item.inventoryId === stock.id);
   const low = scopedStocks.filter((stock) => stock.is_active && stock.low_stock_threshold != null && stock.amount <= stock.low_stock_threshold);
-  const horizon = Date.now() + HOME_FORECAST_DAYS * 86400000;
+  const now = useNow();
+  const horizon = now + HOME_FORECAST_DAYS * 86400000;
   const activeCount = scopedStocks.filter((stock) => stock.is_active).length;
   const upcoming = scopedStocks.filter((stock) => { const forecast = forecastFor(stock); return stock.is_active && forecast?.status === "forecast" && !!forecast.forecastAt && new Date(forecast.forecastAt).getTime() <= horizon; }).sort((a, b) => (forecastFor(a)?.forecastAt || "").localeCompare(forecastFor(b)?.forecastAt || ""));
   return <><ScreenHeader title="ホーム" />

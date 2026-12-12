@@ -1,5 +1,5 @@
-import { ChemstockApp } from "@/components/chemstock-app";
+import { HomeScreen } from "@/components/screens/home-screen";
 
 export default function Page() {
-  return <ChemstockApp />;
+  return <HomeScreen />;
 }

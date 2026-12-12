@@ -7,7 +7,7 @@ import { draftTarget, typeLabel, useDraft } from "@/components/chemstock/draft-c
 import { ActionButton, Card, ScreenHeader } from "@/components/chemstock/screen-parts";
 import { useCommand } from "@/components/chemstock/use-command";
 import { useScope } from "@/components/chemstock/use-scope";
-import { formatAmount, formatSignedAmount } from "@/lib/chemstock-ui";
+import { formatAmount, formatSignedAmount, isOccurredAtInRange, OCCURRED_AT_ERROR } from "@/lib/chemstock-ui";
 
 /** 確認（/inventory/action/[type]/confirm）。実行すると在庫を更新して完了画面へ進む */
 export function MovementConfirmScreen({ type, from }: { type: string; from?: string }) {
@@ -25,7 +25,7 @@ export function MovementConfirmScreen({ type, from }: { type: string; from?: str
     if (!draft.type) { setMessage("区分（入庫する／使用する）を選んでください。"); return; }
     if (!draft.roomId || draft.roomId !== selectedRoomId || !draft.solventId || positiveAmount === null || !draft.operator.trim()) { setMessage("研究室・溶媒・正の数量・実操作者名を確認してください。"); return; }
     const occurred = draft.occurredAt ? new Date(draft.occurredAt) : null;
-    if (occurred && (!Number.isFinite(occurred.getTime()) || occurred.getTime() > Date.now() || occurred.getTime() < new Date(currentStock?.opened_at || 0).getTime())) { setMessage("入出庫日時は在庫の開始時刻から現在までで入力してください。"); return; }
+    if (occurred && !isOccurredAtInRange(occurred.getTime(), currentStock?.opened_at)) { setMessage(OCCURRED_AT_ERROR); return; }
     if (draft.type === "use" && (!currentStock || currentStock.amount + signedAmount < 0)) { setMessage("在庫が不足しています。"); return; }
     if (!currentStock || !currentStock.is_active) { setMessage("対象の在庫が見つかりません。画面を読み込み直してください。"); return; }
     const result = { roomName: room?.name || "", solventName: name || "", type: draft.type, change: signedAmount, after: Number((currentStock.amount + signedAmount).toFixed(2)) };

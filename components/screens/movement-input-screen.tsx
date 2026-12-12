@@ -7,13 +7,7 @@ import { AmountInput } from "@/components/chemstock/amount-input";
 import { draftTarget, useDraft } from "@/components/chemstock/draft-context";
 import { ActionButton, Card, ScreenHeader } from "@/components/chemstock/screen-parts";
 import { useScope } from "@/components/chemstock/use-scope";
-import { formatAmount } from "@/lib/chemstock-ui";
-
-const occurredError = (value: string, openedAt?: string) => {
-  if (!value) return undefined;
-  const time = new Date(value).getTime();
-  return !Number.isFinite(time) || time > Date.now() || time < new Date(openedAt || 0).getTime() ? "入出庫日時は在庫の開始時刻から現在までで入力してください。" : undefined;
-};
+import { formatAmount, isOccurredAtInRange, OCCURRED_AT_ERROR } from "@/lib/chemstock-ui";
 
 /** 数量入力（/inventory/action/[type]）。type が use なら区分を「使用」で始める。from=detail なら詳細情報へ戻る */
 export function MovementInputScreen({ type, from }: { type: string; from?: string }) {
@@ -31,7 +25,7 @@ export function MovementInputScreen({ type, from }: { type: string; from?: strin
     amount: positiveAmount === null ? "0より大きい数量を入力してください。"
       : draft.type === "use" && (!currentStock || currentStock.amount < positiveAmount) ? `在庫（${currentStock ? formatAmount(currentStock.amount) : formatAmount(0)}）を超える量は使用できません。` : undefined,
     operator: !draft.operator.trim() ? "実操作者名を入力してください。" : undefined,
-    occurredAt: occurredError(draft.occurredAt, currentStock?.opened_at),
+    occurredAt: draft.occurredAt !== "" && !isOccurredAtInRange(new Date(draft.occurredAt).getTime(), currentStock?.opened_at) ? OCCURRED_AT_ERROR : undefined,
   });
   const toConfirm = () => {
     if (!selectedRoomId || !draft.solventId) { setMessage("研究室と溶媒を選び直してください。"); return; }
