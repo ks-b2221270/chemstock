@@ -245,6 +245,9 @@ isOneToOne: false
 "inventory_forecasts":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"log_change_check":
+{ Args: { "p_change_amount"?: number,"p_log_id": string,"p_occurred_at"?: string }; Returns: Json
+                           },
 "notification_command":
 { Args: { "p_idempotency_key": string,"p_notification_id": string,"p_payload": Json }; Returns: Json
                            },

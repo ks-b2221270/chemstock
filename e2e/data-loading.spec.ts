@@ -1,6 +1,7 @@
 // データの取得の E2E。DB は書き換えない。
 // - 共通データを取り直すきっかけ（#89）: 画面を移っただけでは共通データを取り直さず、フォーカスが戻ったときには取り直す
 // - ログインの失敗（#98）: 存在しない ID と誤ったパスワードで応答が同じ
+// - 訂正・取消の確認（#101）: 途中の残量が負にならない訂正・取消では注意を出さない（保存はしない）
 // - 履歴のページング（#90）: 研究室ユーザーとして、件数を区切って続きを読んでも、全件を一度に読んだ結果と同じになる
 import { expect, test, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
@@ -96,4 +97,33 @@ test("履歴を件数で区切って続きを読んでも、全件を一度に�
   // 新しい順に並んでいる
   const times = all.logs.map((log) => new Date(log.occurred_at).getTime());
   expect(times).toEqual([...times].sort((a, b) => b - a));
+});
+
+test("途中の残量が負にならない訂正・取消では、確認画面に注意を出さない（#101）", async ({ page }) => {
+  const env = localSupabaseEnv();
+  const client = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  await client.auth.signInWithPassword({ email: LOCAL_ACCOUNTS.lab.email, password: LOCAL_PASSWORD });
+  // メタノール（シード）の最新の有効な記録。保存はしないので DB は変わらない
+  const { data: log } = await client.from("inventory_logs").select("id").eq("inventory_id", "40000000-0000-4000-8000-000000000001").eq("status", "active")
+    .order("occurred_at", { ascending: false }).limit(1).single().throwOnError();
+  await loginAsLab(page);
+  await page.goto(`/inventory/history/${log!.id}/edit`);
+  await page.getByLabel(/今回の実操作者名/).fill("確認者");
+  await page.getByLabel(/変更理由/).fill("確認");
+  await page.getByRole("button", { name: "確認して保存" }).click();
+  const confirm = page.getByRole("dialog", { name: "この内容で記録を変更しますか？" });
+  await expect(confirm).toBeVisible();
+  await expect(confirm.getByText("途中の残量を確かめています…")).toHaveCount(0);
+  await expect(confirm.locator(".cs-midway-warning")).toHaveCount(0);
+  await expect(confirm.getByText("途中の残量を確かめられませんでした")).toHaveCount(0);
+  await confirm.getByRole("button", { name: "修正する" }).click();
+
+  await page.getByRole("button", { name: "この記録を取り消す" }).click();
+  const cancel = page.getByRole("dialog", { name: "取消確認" });
+  await expect(cancel).toBeVisible();
+  await expect(cancel.getByText("途中の残量を確かめています…")).toHaveCount(0);
+  await expect(cancel.locator(".cs-midway-warning")).toHaveCount(0);
+  await expect(cancel.getByText("途中の残量を確かめられませんでした")).toHaveCount(0);
 });

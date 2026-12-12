@@ -83,3 +83,11 @@ export const OCCURRED_AT_ERROR = "入出庫日時は在庫の開始時刻から�
 export function isOccurredAtInRange(time: number, openedAt?: string | null) {
   return Number.isFinite(time) && time <= Date.now() && time >= new Date(openedAt || 0).getTime();
 }
+
+/**
+ * 訂正・取消で、途中の残量が負になる期間ができる（または今より深くなる）か（#101）。
+ * minBefore / minAfter は、変更の前後での途中の残量の最小値（log_change_check RPC）。
+ */
+export function makesMidwayNegative(check: { minBefore: number; minAfter: number }) {
+  return check.minAfter < 0 && check.minAfter < check.minBefore - 0.005;
+}
