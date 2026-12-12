@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { JsonPayload } from "@/lib/database";
 import { readAllInventoryLogs } from "@/lib/supabase/inventory-logs";
+import { GENERIC_SAVE_ERROR, knownErrorMessage, loadErrorMessage, UserFacingError } from "@/lib/error-messages";
 import { AdminEmailStatus, AdminManagement, AdminOverview, AppSettings, DataSet, Forecast, fromRpcJson, toRole } from "@/lib/chemstock-ui";
 
 type ChemstockContextValue = {
@@ -39,6 +40,13 @@ function clearPendingKey(signature: string) {
     delete stored[signature];
     sessionStorage.setItem(PENDING_KEY, JSON.stringify(stored));
   } catch { sessionStorage.removeItem(PENDING_KEY); }
+}
+
+/** 保存の RPC のエラーを、画面に出す文のエラーにする。対応表にないものは汎用の文にし、詳細はコンソールに出す */
+function commandError(error: { message?: string | null; code?: string | null }, messages: Record<string, string>, codes: Record<string, string> = {}) {
+  const known = knownErrorMessage(error, messages, codes);
+  if (!known) console.error("ChemStock: 保存に失敗しました", error);
+  return new UserFacingError(known ?? GENERIC_SAVE_ERROR);
 }
 
 export function ChemstockProvider({ children }: { children: React.ReactNode }) {
@@ -87,7 +95,7 @@ export function ChemstockProvider({ children }: { children: React.ReactNode }) {
           return;
         }
         const accountResult = await client.from("accounts").select("id, room_id, role, login_id").eq("id", auth.data.user.id).single();
-        if (accountResult.error || !accountResult.data) throw new Error("アカウント情報を取得できません。基礎DBとアカウントを確認してください。");
+        if (accountResult.error || !accountResult.data) throw new UserFacingError("アカウント情報を取得できません。基礎DBとアカウントを確認してください。");
         const [rooms, solvents, stocks, logs, settingsResult, forecastsResult] = await Promise.all([
           client.from("rooms").select("id, name").order("name"),
           client.from("solvents").select("id, name, cas_number, formula, molecular_weight").order("name"),
@@ -100,7 +108,7 @@ export function ChemstockProvider({ children }: { children: React.ReactNode }) {
         if (problem) throw problem;
         const settings = fromRpcJson<AppSettings | null>(settingsResult.data);
         if (!settings || !Number.isFinite(Number(settings.unitGalToL)) || !Number.isFinite(Number(settings.unitTokanToL)) || !Number.isInteger(Number(settings.forecastWindowDays))) {
-          throw new Error("換算・予測設定を取得できません。もう一度読み込んでください。");
+          throw new UserFacingError("換算・予測設定を取得できません。もう一度読み込んでください。");
         }
         let adminOverview: AdminOverview | null = null;
         let adminEmailStatus: AdminEmailStatus | null = null;
@@ -136,7 +144,7 @@ export function ChemstockProvider({ children }: { children: React.ReactNode }) {
         setError("");
         setLastSyncedAt(new Date().toISOString());
       } catch (cause) {
-        if (!cancelled) { if (!dataRef.current) setData(null); setError(cause instanceof Error ? cause.message : "データの取得に失敗しました。"); }
+        if (!cancelled) { if (!dataRef.current) setData(null); if (!(cause instanceof UserFacingError)) console.error("ChemStock: データの取得に失敗しました", cause); setError(loadErrorMessage(cause)); }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -165,7 +173,7 @@ export function ChemstockProvider({ children }: { children: React.ReactNode }) {
         VERSION_CONFLICT: "ほかの更新が反映されています。画面を読み込み直してください。",
         IDEMPOTENCY_KEY_REUSED: "再送キーが別の操作に使われました。",
       };
-      throw new Error(messages[error.message] || error.message);
+      throw commandError(error, messages);
     }
     clearPendingKey(signature);
     setReloadVersion((version) => version + 1);
@@ -186,7 +194,7 @@ export function ChemstockProvider({ children }: { children: React.ReactNode }) {
         TARGET_NOT_FOUND: "通知が見つかりません。",
         INVALID_NOTIFICATION_STATE: "通知の状態が変わっています。画面を読み込み直してください。",
       };
-      throw new Error(messages[error.message] || error.message);
+      throw commandError(error, messages);
     }
     clearPendingKey(signature);
     setReloadVersion((version) => version + 1);
@@ -203,7 +211,7 @@ export function ChemstockProvider({ children }: { children: React.ReactNode }) {
         INVALID_COMMAND: "入力内容を確認してください。",
         IDEMPOTENCY_KEY_REUSED: "再送キーが別の操作に使われました。",
       };
-      throw new Error(messages[error.message] || error.message);
+      throw commandError(error, messages);
     }
     clearPendingKey(signature);
     setReloadVersion((version) => version + 1);
@@ -224,7 +232,7 @@ export function ChemstockProvider({ children }: { children: React.ReactNode }) {
         INVALID_SETTING: "設定値を確認してください。",
         IDEMPOTENCY_KEY_REUSED: "再送キーが別の操作に使われました。",
       };
-      throw new Error(messages[error.message] || (operation === "create_solvent" && error.code === "23505" ? "このCAS番号はすでに登録されています。" : error.message));
+      throw commandError(error, messages, operation === "create_solvent" ? { "23505": "このCAS番号はすでに登録されています。" } : {});
     }
     clearPendingKey(signature);
     setReloadVersion((version) => version + 1);
