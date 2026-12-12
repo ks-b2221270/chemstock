@@ -3,7 +3,6 @@
 import { AlertTriangle } from "lucide-react";
 import { Forecast, Stock, StockLog, formatAmount } from "@/lib/chemstock-ui";
 import { quantityAxis } from "@/lib/stock-chart";
-import { useNow } from "@/components/chemstock/use-now";
 
 const forecastText = (stock: Stock, forecast?: Forecast) => {
   if (stock.low_stock_threshold == null) return "—";
@@ -15,12 +14,15 @@ const forecastText = (stock: Stock, forecast?: Forecast) => {
   return "—";
 };
 
-export function StockTrend({ stock, logs, periodDays, name, roomName, forecast }: { stock: Stock; logs: StockLog[]; periodDays: number; name: string; roomName: string; forecast?: Forecast }) {
-  const now = useNow();
+/**
+ * 残量推移グラフ。logs には、期間の始まり以降のこの在庫の有効な記録を渡す（それより前の記録は要らない）。
+ * 始まりの残量は「現在量 − 始まり以降の記録の合計」で求める（在庫量は記録の Command でだけ変わるため、開始量＋全記録の合計と同じ）。
+ */
+export function StockTrend({ stock, logs, periodDays, now, name, roomName, forecast }: { stock: Stock; logs: StockLog[]; periodDays: number; now: number; name: string; roomName: string; forecast?: Forecast }) {
   const start = Math.min(now, Math.max(new Date(stock.opened_at).getTime(), now - periodDays * 86400000));
   const active = logs.filter((log) => log.inventory_id === stock.id && log.status === "active")
     .sort((a, b) => a.occurred_at.localeCompare(b.occurred_at));
-  let amount = stock.opening_amount + active.filter((log) => new Date(log.occurred_at).getTime() < start)
+  let amount = stock.amount - active.filter((log) => new Date(log.occurred_at).getTime() >= start)
     .reduce((total, log) => total + log.change_amount, 0);
   const points = [{ time: start, amount }];
   for (const log of active) {

@@ -247,6 +247,9 @@ isOneToOne: false
                            },
 "notification_command":
 { Args: { "p_idempotency_key": string,"p_notification_id": string,"p_payload": Json }; Returns: Json
+                           },
+"usage_analysis":
+{ Args: { "p_days": number,"p_room_id": string }; Returns: Json
                            }
           }
           Enums: {
