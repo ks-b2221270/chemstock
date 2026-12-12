@@ -11,6 +11,8 @@ async function loginAsLab(page: Page) {
   await expect(page.locator(".cs-tabbar")).toBeVisible();
   await expect(page.getByText("読み込み中…")).toHaveCount(0);
   await page.waitForLoadState("networkidle");
+  // next dev の開発モード表示（左下の丸）は本番に出ず、下部タブの「ホーム」に重なってクリックを妨げるので隠す
+  await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
 }
 
 /** Supabase の REST（テーブルと RPC）へのリクエストのパスを記録する */
