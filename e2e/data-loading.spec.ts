@@ -1,5 +1,5 @@
 // データの取得の E2E。DB は書き換えない。
-// - 共通データを取り直すきっかけ（#89）: 画面を移っただけでは Supabase に問い合わせず、フォーカスが戻ったときには取り直す
+// - 共通データを取り直すきっかけ（#89）: 画面を移っただけでは共通データを取り直さず、フォーカスが戻ったときには取り直す
 // - 履歴のページング（#90）: 研究室ユーザーとして、件数を区切って続きを読んでも、全件を一度に読んだ結果と同じになる
 import { expect, test, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
@@ -17,6 +17,13 @@ async function loginAsLab(page: Page) {
   // next dev の開発モード表示（左下の丸）は本番に出ず、下部タブの「ホーム」に重なってクリックを妨げるので隠す
   await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
 }
+
+/** 共通データ（provider がまとめて取得するもの）の取得先。画面ごとの取得（グラフの記録など）は含めない */
+const COMMON_DATA_PATHS = [
+  "/rest/v1/accounts", "/rest/v1/rooms", "/rest/v1/solvents", "/rest/v1/inventory",
+  "/rest/v1/rpc/app_settings", "/rest/v1/rpc/inventory_forecasts",
+  "/rest/v1/rpc/admin_overview", "/rest/v1/rpc/admin_email_status", "/rest/v1/rpc/admin_management",
+];
 
 /** Supabase の REST（テーブルと RPC）へのリクエストのパスを記録する */
 function recordRestRequests(page: Page) {
@@ -38,7 +45,8 @@ test("画面を移っても共通データを取り直さず、フォーカス�
     await expect(page).toHaveURL(url);
     await page.waitForLoadState("networkidle");
   }
-  expect(requests, "画面の移動だけで Supabase に問い合わせている").toEqual([]);
+  // グラフは選んだ在庫の期間内の記録を自分で取得する（#91）ので、共通データの取得だけを数える
+  expect(requests.filter((path) => COMMON_DATA_PATHS.includes(path)), "画面の移動だけで共通データを取り直している").toEqual([]);
 
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect.poll(() => requests.filter((path) => path === "/rest/v1/accounts").length, { message: "フォーカスが戻っても取り直していない" }).toBeGreaterThan(0);
